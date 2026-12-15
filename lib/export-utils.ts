@@ -1,4 +1,5 @@
-import { HD2DAsset } from "./preset-assets";
+import { toPlainWebSvg } from "@/lib/svg-sanitizer";
+import type { StudioProject } from "@/lib/vector-types";
 
 export function downloadFile(content: string, filename: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -12,67 +13,75 @@ export function downloadFile(content: string, filename: string, mimeType: string
   URL.revokeObjectURL(url);
 }
 
-export function downloadSvg(svgContent: string, filename: string) {
-  downloadFile(svgContent, `${filename}.svg`, "image/svg+xml;charset=utf-8");
+export function slugifyFilename(title: string): string {
+  return (
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "vector-project"
+  );
 }
 
-export function downloadInkscapeSvg(svgContent: string, filename: string) {
-  downloadFile(svgContent, `${filename}-inkscape.svg`, "image/svg+xml;charset=utf-8");
+export function downloadInkscapeSvg(svgContent: string, title: string) {
+  const name = slugifyFilename(title);
+  const content = svgContent.trimStart().startsWith("<?xml")
+    ? svgContent
+    : `<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n${svgContent}`;
+  downloadFile(content, `${name}-inkscape.svg`, "image/svg+xml;charset=utf-8");
 }
 
-export function downloadPlainSvg(svgContent: string, filename: string) {
-  // Strip Inkscape namespaces and namedview
-  const clean = svgContent
-    .replace(/xmlns:inkscape="[^"]*"/g, "")
-    .replace(/xmlns:sodipodi="[^"]*"/g, "")
-    .replace(/sodipodi:[a-zA-Z0-9]+="[^"]*"/g, "")
-    .replace(/inkscape:[a-zA-Z0-9]+="[^"]*"/g, "")
-    .replace(/<sodipodi:namedview[\s\S]*?<\/sodipodi:namedview>/g, "")
-    .replace(/<sodipodi:namedview[^>]*\/>/g, "");
-  downloadFile(clean, `${filename}-web.svg`, "image/svg+xml;charset=utf-8");
+export function downloadPlainSvg(svgContent: string, title: string) {
+  const name = slugifyFilename(title);
+  const plain = toPlainWebSvg(svgContent);
+  downloadFile(plain, `${name}.svg`, "image/svg+xml;charset=utf-8");
 }
 
 export async function downloadPngFromSvg(
   svgContent: string,
-  filename: string,
-  scale: number = 4,
-  baseWidth: number = 128,
-  baseHeight: number = 128
+  title: string,
+  scale: number = 2,
+  baseSize: number = 512,
+  pixelCrisp: boolean = false
 ): Promise<void> {
+  const name = slugifyFilename(title);
   return new Promise((resolve, reject) => {
+    const vbMatch = svgContent.match(/viewBox=["']0\s+0\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)["']/i);
+    const vbW = vbMatch ? Number(vbMatch[1]) || baseSize : baseSize;
+    const vbH = vbMatch ? Number(vbMatch[2]) || baseSize : baseSize;
+    const aspect = vbW / vbH;
+
+    const targetWidth = aspect >= 1 ? baseSize * scale : Math.round(baseSize * scale * aspect);
+    const targetHeight = aspect >= 1 ? Math.round((baseSize * scale) / aspect) : baseSize * scale;
+
     const canvas = document.createElement("canvas");
-    const targetWidth = baseWidth * scale;
-    const targetHeight = baseHeight * scale;
     canvas.width = targetWidth;
     canvas.height = targetHeight;
     const ctx = canvas.getContext("2d");
-
     if (!ctx) {
-      reject(new Error("Unable to create canvas context"));
+      reject(new Error("Canvas context unavailable."));
       return;
     }
 
-    // Ensure pixel crispness for HD-2D rendering
-    ctx.imageSmoothingEnabled = false;
-
+    ctx.imageSmoothingEnabled = !pixelCrisp;
     const img = new Image();
-    const svgBlob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
+    const svgBlob = new Blob([toPlainWebSvg(svgContent)], {
+      type: "image/svg+xml;charset=utf-8",
+    });
     const url = URL.createObjectURL(svgBlob);
 
     img.onload = () => {
       ctx.clearRect(0, 0, targetWidth, targetHeight);
       ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
       URL.revokeObjectURL(url);
-
       canvas.toBlob((blob) => {
         if (!blob) {
-          reject(new Error("Canvas blob conversion failed"));
+          reject(new Error("PNG conversion failed."));
           return;
         }
         const pngUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = pngUrl;
-        a.download = `${filename}_${targetWidth}x${targetHeight}.png`;
+        a.download = `${name}_${targetWidth}x${targetHeight}.png`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -90,63 +99,39 @@ export async function downloadPngFromSvg(
   });
 }
 
-export function generateGodotSnippet(asset: HD2DAsset): string {
-  const nodeName = asset.title.replace(/[^a-zA-Z0-9]/g, "");
-  return `# Godot 4.x Sprite2D Node Configuration for "${asset.title}"
-# Category: ${asset.category} | Grid: ${asset.recommendedGrid}
-
+export function generateGodotSnippet(project: StudioProject): string {
+  const nodeName = project.title.replace(/[^a-zA-Z0-9]/g, "") || "VectorSprite";
+  const slug = slugifyFilename(project.title);
+  return `# Godot 4.x Sprite2D Scene for "${project.title}"
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/sprites/${asset.id}.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/vectors/${slug}.svg" id="1_tex"]
 
 [node name="${nodeName}" type="Sprite2D"]
-texture_filter = 0 # 0 = TEXTURE_FILTER_NEAREST (Crisp pixel art)
 texture = ExtResource("1_tex")
-offset = Vector2(0, -${parseInt(asset.recommendedGrid) || 32 / 2})
-# HD-2D dynamic Y-sorting for depth
 y_sort_enabled = true
-
-# Optional: Add PointLight2D child node for HD-2D lantern illumination
-# [node name="PointLight2D" type="PointLight2D" parent="."]
-# color = Color(1.0, 0.85, 0.4, 1.0) # Warm Amber Bloom
-# energy = 1.2
-# texture_scale = 1.5
 `;
 }
 
-export function generateUnitySnippet(asset: HD2DAsset): string {
-  return `// Unity 2D Sprite & URP Settings for "${asset.title}"
-// Import Settings in Inspector:
-// ------------------------------------------------------------
+export function generateUnitySnippet(project: StudioProject): string {
+  return `// Unity 2D Vector Graphics / Sprite Import Guide for "${project.title}"
+// Install 'com.unity.vectorgraphics' to import .svg directly, OR use exported PNG:
 // Texture Type: Sprite (2D and UI)
 // Sprite Mode: Single
-// Pixels Per Unit (PPU): ${parseInt(asset.recommendedGrid) || 32}
-// Mesh Type: Tight
-// Extrude Edges: 1
-//
-// Advanced:
-// Generate Physics Shape: Checked
+// Pixels Per Unit: ${Math.max(32, Math.round((project.stats?.targetSize || 512) / 4))}
 // Alpha Is Transparency: Checked
-//
-// Filter Mode: Point (no filter)  <-- Crucial for HD-2D crisp pixels
-// Compression: None
-//
-// HD-2D Lighting in URP:
-// Attach 'Sprite-Lit-Default' Material or custom Shader Graph with Normal Map.
-// Sorting Layer: 'Foreground_Props'
-// Order in Layer: Calculated from -transform.position.y * 100
+// Mesh Type: Tight
 `;
 }
 
-export function generateReactSvgSnippet(asset: HD2DAsset): string {
-  const componentName = asset.title.replace(/[^a-zA-Z0-9]/g, "");
-  return `import React from 'react';
-
-export function ${componentName}Asset({ className = "w-32 h-32" }: { className?: string }) {
+export function generateReactSvgSnippet(project: StudioProject): string {
+  const componentName = project.title.replace(/[^a-zA-Z0-9]/g, "") || "VectorAsset";
+  const plain = toPlainWebSvg(project.svg);
+  return `export function ${componentName}({ className = "w-64 h-64" }: { className?: string }) {
   return (
-    <div 
-      className={className} 
-      dangerouslySetInnerHTML={{ __html: \`${asset.svg.replace(/`/g, "\\`")}\` }} 
+    <div
+      className={className}
+      dangerouslySetInnerHTML={{ __html: \`${plain.replace(/`/g, "\\`")}\` }}
     />
   );
 }

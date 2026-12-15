@@ -1,37 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateWithModelFallback } from "@/lib/models-server";
+import { ai } from "@/lib/gemini";
+import { TEXT_ENHANCEMENT_CHAIN } from "@/lib/models";
+import type { FocusMode } from "@/lib/vector-types";
 
 export async function POST(req: NextRequest) {
   try {
-    const { prompt, category = "prop", style = "octopath-lantern", model = "auto" } = await req.json();
+    const body = await req.json();
+    const prompt: string = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    const focusMode: FocusMode = body.focusMode === "game-asset" ? "game-asset" : "vector";
 
     if (!prompt) {
-      return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
+      return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
     }
 
-    const { response, modelUsed } = await generateWithModelFallback({
-      selectedModel: model,
-      contents: `You are an expert game art director specializing in the modern "HD-2D" visual style (Octopath Traveler, Triangle Strategy, Dragon Quest III HD-2D).
-Rewrite this raw prompt into an exquisite, detail-rich HD-2D game asset prompt:
-Raw prompt: "${prompt}"
-Category: ${category}
-Aesthetic lighting bias: ${style}
+    const instruction =
+      focusMode === "game-asset"
+        ? `Refine the user's raw prompt into a clean, readable 2D game asset prompt suitable for clean silhouette vectorization.
+Preserve 100% of the user's exact subject, pose, apparel, and style—never invent unwanted themes or styles.
+Clarify silhouette edges, material contrast, color separation, and clean uncluttered framing in 2–3 concise sentences. Output ONLY the refined prompt.`
+        : `Refine the user's raw prompt for high-craft vector artwork & Inkscape layering.
+Preserve 100% of the user's exact subject, proportions, apparel, and aesthetic intent—never force extra styles or themes.
+Clarify clean color boundaries, line quality, balanced composition, and lighting separation in 2–3 concise sentences. Output ONLY the refined prompt.`;
 
-Include:
-- Perspective (isometric 2.5D or side-battler)
-- Architectural / material details (cracked stone, weathered oak, polished damascus steel, brass rivets)
-- HD-2D Lighting specifics (golden candlelight specular bloom, cold moonlit rim light, contact cast shadow)
-- Particle / atmospheric details (mana embers, floating dust motes, moss growth)
+    let lastError: unknown = null;
+    for (const model of TEXT_ENHANCEMENT_CHAIN) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            systemInstruction: instruction,
+            temperature: 0.4,
+          },
+        });
+        const refined = response.text?.trim();
+        if (refined) {
+          return NextResponse.json({ enhancedPrompt: refined, modelUsed: model });
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
 
-Respond with ONLY the polished prompt text (no quotes, no preamble, maximum 3-4 concise, evocative sentences).`,
-    });
-
-    const enhanced = response.text?.trim() || prompt;
-    return NextResponse.json({ enhancedPrompt: enhanced, modelUsed });
-  } catch (error: any) {
-    console.error("Error enhancing prompt:", error);
+    throw lastError || new Error("Prompt refinement failed.");
+  } catch (error: unknown) {
+    console.error("Prompt enhance error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to enhance prompt" },
+      { error: error instanceof Error ? error.message : "Failed to refine prompt." },
       { status: 500 }
     );
   }

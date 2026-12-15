@@ -1,119 +1,121 @@
-export interface AIModelOption {
-  id: string;
-  name: string;
-  provider:
-    | "Google"
-    | "Open-Source"
-    | "Stability AI"
-    | "Black Forest Labs"
-    | "Alibaba Cloud"
-    | "DeepSeek";
-  category: "auto" | "external" | "gemini";
-  shortDesc: string;
-  badge?: string;
-  svgCapability: string;
-  isDefault?: boolean;
-}
+import type { AIProviderOption } from "@/lib/vector-types";
 
-// Premier Free Open-Source Models powering the Text -> Image stage of the Inkscape SVG pipeline
-export const EXTERNAL_OPEN_MODELS: AIModelOption[] = [
+export const BASE_MODEL_CATALOG: Omit<AIProviderOption, "available" | "unavailableReason">[] = [
   {
-    id: "flux-pixel",
-    name: "Flux 2D Game Asset Engine",
-    provider: "Black Forest Labs",
-    category: "external",
-    shortDesc: "Flagship 12B model tuned for crisp 2D pixel art, game sprites, and clean silhouettes",
-    badge: "Top Asset Model",
-    svgCapability: "Elite Text->Image Fidelity for Inkscape",
+    id: "gemini-4-hydrogen",
+    name: "Gemini 4 Hydrogen",
+    provider: "Google Gemini (Built-in)",
+    category: "gemini-free",
+    pipelineKind: "direct-svg",
+    shortDesc: "Fast semantic Inkscape SVG synthesis for illustrations, icons, logos, and 2D game sprites.",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: false,
   },
   {
-    id: "flux-turbo",
-    name: "Flux 1.1 Turbo Speed",
-    provider: "Black Forest Labs",
-    category: "external",
-    shortDesc: "Sub-second image generation optimized for high-speed game prototyping",
-    badge: "Ultra Fast",
-    svgCapability: "Fast Text->Image Pipeline",
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash Lite",
+    provider: "Google Gemini (Built-in)",
+    category: "gemini-free",
+    pipelineKind: "direct-svg",
+    shortDesc: "Lightweight rapid vector XML generator for quick silhouette iterations and simple assets.",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: false,
   },
   {
-    id: "sdxl-sprites",
-    name: "Stable Diffusion XL Game Sprites",
-    provider: "Stability AI",
-    category: "external",
-    shortDesc: "High-contrast character battlers, weapons, and isometric tiles with clean alpha separation",
-    badge: "Game Sprites",
-    svgCapability: "Clean Contrast & Layer Separation",
+    id: "ai-horde-sdxl",
+    name: "AI Horde Community Raster",
+    provider: "AI Horde (Zero-Key Online)",
+    category: "community-free",
+    pipelineKind: "image-to-svg",
+    shortDesc: "Free crowdsourced SDXL generation with native negative prompts & img2img character anchoring.",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: true,
   },
   {
-    id: "unity-craft",
-    name: "Unity 2D Vector & Pixel Studio",
-    provider: "Open-Source",
-    category: "external",
-    shortDesc: "Tuned for game engine assets, clean outlines, and modular tileable sprites",
-    badge: "Engine Native",
-    svgCapability: "Precise Inkscape Layer Decomposition",
+    id: "cloudflare-flux-schnell",
+    name: "FLUX.1 [schnell] Vector",
+    provider: "Cloudflare Workers AI",
+    category: "env-provider",
+    pipelineKind: "image-to-svg",
+    shortDesc: "High-detail raster-to-Inkscape pipeline powered by Cloudflare's free Neurons tier.",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: false,
   },
   {
-    id: "midjourney-v6",
-    name: "Cinematic HD-2D Battler Engine",
-    provider: "Open-Source",
-    category: "external",
-    shortDesc: "Octopath Traveler and Triangle Strategy style warm amber lighting and deep shadows",
-    badge: "HD-2D Master",
-    svgCapability: "Rich Volumetric Lighting for Vectors",
+    id: "cloudflare-sdxl-lightning",
+    name: "SDXL Lightning Vector",
+    provider: "Cloudflare Workers AI",
+    category: "env-provider",
+    pipelineKind: "image-to-svg",
+    shortDesc: "Fast 4-step SDXL illustration generation traced into color-clustered Inkscape layers.",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: false,
   },
   {
-    id: "dall-e-3",
-    name: "Stylized Game Vector Engine",
-    provider: "Open-Source",
-    category: "external",
-    shortDesc: "Clean flat color palettes, distinct contours, and ideal shapes for Bezier vectorization",
-    badge: "Vector Optimized",
-    svgCapability: "Crisp Contours for Potrace",
+    id: "openrouter-svg-coder",
+    name: "OpenRouter Coding LLM",
+    provider: "OpenRouter (:free / Configured)",
+    category: "env-provider",
+    pipelineKind: "direct-svg",
+    shortDesc: "Generates clean coordinate SVG paths via open-weights coding models (Qwen / DeepSeek).",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: false,
   },
-];
-
-// Gemini Models
-export const GEMINI_SVG_MODELS: AIModelOption[] = [
+  {
+    id: "custom-openai-compatible",
+    name: "Custom LLM Endpoint",
+    provider: "Server Environment",
+    category: "env-provider",
+    pipelineKind: "direct-svg",
+    shortDesc: "Routes direct SVG synthesis to any server-configured OpenAI-compatible model endpoint.",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: false,
+  },
+  {
+    id: "gemini-nano-banana-3",
+    name: "Nano Banana 3 (Layered SVG)",
+    provider: "Google Gemini (Paid Key)",
+    category: "gemini-paid",
+    pipelineKind: "native-svg-layering",
+    shortDesc: "Native v1beta SVG layering & transparent RGBA cutouts with reference image conditioning.",
+    supportsAspectRatio: true,
+    supportsDirectLayering: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: true,
+  },
   {
     id: "gemini-3.1-flash-lite-image",
     name: "Gemini 3.1 Flash Image",
-    provider: "Google",
-    category: "gemini",
-    shortDesc: "Official Google GenAI image model with sharp prompt comprehension",
-    badge: "Google Vision",
-    svgCapability: "Multimodal Text->Image",
+    provider: "Google Gemini (Paid Key)",
+    category: "gemini-paid",
+    pipelineKind: "image-to-svg",
+    shortDesc: "Google image generation with reference anchoring, traced through VTracer & SVGO layers.",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: true,
   },
   {
-    id: "gemini-nano-banana-2.1",
-    name: "Gemini Nano Banana 2.1 Image",
-    provider: "Google",
-    category: "gemini",
-    shortDesc: "High-fidelity Google image generation model with 1K/2K resolution capability",
-    badge: "Banana 2.1",
-    svgCapability: "Ultra-Res Text->Image",
+    id: "gemini-4-neon",
+    name: "Gemini 4 Neon",
+    provider: "Google Gemini (Paid Key)",
+    category: "gemini-paid",
+    pipelineKind: "direct-svg",
+    shortDesc: "Deep-reasoning SVG geometry & layered architectural/character XML synthesis.",
+    supportsAspectRatio: true,
+    supportsNegativePrompt: true,
+    supportsReferenceImage: false,
   },
 ];
 
-export const FREE_MODELS: AIModelOption[] = [
-  {
-    id: "auto",
-    name: "Auto-Failover Pool (Recommended)",
-    provider: "Open-Source",
-    category: "auto",
-    shortDesc: "Text -> Image -> Inkscape SVG with automatic model fallback and zero downtime",
-    badge: "Smart Pool",
-    svgCapability: "Auto Best Available + Inkscape SVG",
-    isDefault: true,
-  },
-  ...EXTERNAL_OPEN_MODELS,
-  ...GEMINI_SVG_MODELS,
+export const TEXT_ENHANCEMENT_CHAIN = [
+  "gemini-4-hydrogen",
+  "gemini-3.5-flash-lite",
+  "gemini-2.5-flash",
 ];
-
-export const MODEL_FALLBACK_CHAIN = [
-  "gemini-3.8-flash",
-  "gemini-3.5-flash",
-  "gemini-flash-latest",
-];
-
-export const ALL_MODELS = FREE_MODELS;

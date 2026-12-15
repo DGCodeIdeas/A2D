@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "ProjectFolder": {
+      "title": "ProjectFolder",
+      "description": "User-created folder or asset pack for organizing vector and sprite projects.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the folder owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Folder or asset pack display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "color": {
+          "type": "string",
+          "description": "Optional subtle marker hex color.",
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "name", "createdAt", "updatedAt"]
+    },
+    "VectorProject": {
+      "title": "VectorProject",
+      "description": "Saved vector illustration, SVG editor file, or 2D game asset project with Inkscape SVG markup, palette, trace settings, tags, workflow status, folder reference, and optional sprite atlas recipe.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the project owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the project.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Pure natural prompt used to generate or describe the asset.",
+          "maxLength": 4000
+        },
+        "negativePrompt": {
+          "type": "string",
+          "description": "Dedicated negative prompt (AVOID / DO NOT INCLUDE).",
+          "maxLength": 4000
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional artist or developer production notes.",
+          "maxLength": 4000
+        },
+        "assetType": {
+          "type": "string",
+          "description": "Asset classification.",
+          "enum": ["vector", "game-asset", "sprite-atlas"]
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Optional folder ID for organizing projects.",
+          "maxLength": 128
+        },
+        "tags": {
+          "type": "array",
+          "description": "User labels/tags (max 12)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Production workflow stage.",
+          "enum": ["draft", "in-progress", "review", "approved"]
+        },
+        "starred": {
+          "type": "boolean",
+          "description": "Pinned favorite status."
+        },
+        "versionCount": {
+          "type": "number",
+          "description": "Saved checkpoint count."
+        },
+        "focusMode": {
+          "type": "string",
+          "description": "Studio mode classification.",
+          "enum": ["vector", "game-asset"]
+        },
+        "modelId": {
+          "type": "string",
+          "description": "Identifier of the AI engine or upload pipeline used.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "aspectRatio": {
+          "type": "string",
+          "description": "Target aspect ratio string (e.g., 1:1, 16:9).",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "svg": {
+          "type": "string",
+          "description": "Sanitized Inkscape-compatible SVG XML markup.",
+          "minLength": 10,
+          "maxLength": 750000
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "description": "Optional compact WebP/PNG thumbnail data URL for project cards.",
+          "maxLength": 180000
+        },
+        "palette": {
+          "type": "array",
+          "description": "Extracted dominant hex colors (max 16)."
+        },
+        "pathCount": {
+          "type": "number",
+          "description": "Total vector paths inside the SVG."
+        },
+        "layerCount": {
+          "type": "number",
+          "description": "Total Inkscape layers inside the SVG."
+        },
+        "targetSize": {
+          "type": "number",
+          "description": "Nominal SVG coordinate canvas size."
+        },
+        "traceSettings": {
+          "type": "object",
+          "description": "Optional live re-trace configuration parameters."
+        },
+        "atlasRecipe": {
+          "type": "object",
+          "description": "Optional compact sprite atlas layout & pose recipe metadata."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "prompt",
+        "focusMode",
+        "modelId",
+        "aspectRatio",
+        "svg",
+        "palette",
+        "pathCount",
+        "layerCount",
+        "targetSize",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectVersion": {
+      "title": "ProjectVersion",
+      "description": "Named historical SVG and prompt checkpoint for non-destructive rollback and branching.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent project document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Checkpoint label (e.g., v1 Base Silhouette).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional revision notes.",
+          "maxLength": 500
+        },
+        "svg": {
+          "type": "string",
+          "description": "Snapshot Inkscape SVG XML.",
+          "minLength": 10,
+          "maxLength": 750000
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Prompt at checkpoint time.",
+          "maxLength": 4000
+        },
+        "negativePrompt": {
+          "type": "string",
+          "description": "Negative prompt at checkpoint time.",
+          "maxLength": 4000
+        },
+        "pathCount": {
+          "type": "number",
+          "description": "Path count at checkpoint time."
+        },
+        "layerCount": {
+          "type": "number",
+          "description": "Layer count at checkpoint time."
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "description": "Optional compact checkpoint thumbnail.",
+          "maxLength": 180000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "label",
+        "svg",
+        "prompt",
+        "pathCount",
+        "layerCount",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/folders/{folderId}": {
+      "schema": {
+        "$ref": "#/entities/ProjectFolder"
+      },
+      "description": "User-owned project folders and asset packs."
+    },
+    "/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/VectorProject"
+      },
+      "description": "User-owned vector studio projects persisted per creator UID."
+    },
+    "/projects/{projectId}/versions/{versionId}": {
+      "schema": {
+        "$ref": "#/entities/ProjectVersion"
+      },
+      "description": "Named historical SVG checkpoints nested beneath each project."
+    }
+  }
+}
