@@ -361,7 +361,7 @@ export function generatePhaserTexturePackerJson(
     {
       frames,
       meta: {
-        app: "Graphite Vector & Sprite Studio",
+        app: "Aether2D Studio",
         version: "1.0",
         image: sheetFilename,
         format: "RGBA8888",

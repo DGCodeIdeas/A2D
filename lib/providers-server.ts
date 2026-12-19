@@ -439,7 +439,7 @@ export async function generateImageViaAiHorde(params: {
   const headers = {
     "Content-Type": "application/json",
     apikey: "0000000000",
-    "Client-Agent": "GraphiteVectorStudio:1.0:studio",
+    "Client-Agent": "Aether2DStudio:1.0:studio",
   };
 
   // AI Horde accepts native negative prompt after "###"
@@ -494,7 +494,7 @@ export async function generateImageViaAiHorde(params: {
   for (let i = 0; i < maxAttempts; i++) {
     await new Promise((r) => setTimeout(r, 3000));
     const statusRes = await fetch(`https://aihorde.net/api/v2/generate/status/${jobId}`, {
-      headers: { "Client-Agent": "GraphiteVectorStudio:1.0:studio" },
+      headers: { "Client-Agent": "Aether2DStudio:1.0:studio" },
       cache: "no-store",
     });
     if (!statusRes.ok) continue;

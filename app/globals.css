@@ -1,9 +1,98 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* ============================================================================
+   Material Design 3 Expressive — Adaptive Indigo & Cool Slate Color Tokens
+   ============================================================================ */
+:root {
+  color-scheme: light;
+  --md-primary: #4338ca;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #e0e7ff;
+  --md-on-primary-container: #1e1b4b;
+
+  --md-secondary: #475569;
+  --md-on-secondary: #ffffff;
+  --md-secondary-container: #e2e8f0;
+  --md-on-secondary-container: #0f172a;
+
+  --md-tertiary: #0f766e;
+  --md-on-tertiary: #ffffff;
+  --md-tertiary-container: #ccfbf1;
+  --md-on-tertiary-container: #134e4a;
+
+  --md-error: #dc2626;
+  --md-on-error: #ffffff;
+  --md-error-container: #fee2e2;
+  --md-on-error-container: #7f1d1d;
+
+  --md-surface: #f7f8fc;
+  --md-surface-lowest: #ffffff;
+  --md-surface-low: #f1f3f9;
+  --md-surface-container: #eaedf5;
+  --md-surface-high: #e2e6f0;
+  --md-surface-highest: #d8dde9;
+
+  --md-on-surface: #0f172a;
+  --md-on-surface-variant: #475569;
+  --md-outline: #94a3b8;
+  --md-outline-variant: rgba(15, 23, 42, 0.12);
+
+  --md-checker-a: #f1f5f9;
+  --md-checker-b: rgba(15, 23, 42, 0.05);
+}
+
+.dark {
+  color-scheme: dark;
+  --md-primary: #a5b4fc;
+  --md-on-primary: #17153b;
+  --md-primary-container: #312e81;
+  --md-on-primary-container: #e0e7ff;
+
+  --md-secondary: #94a3b8;
+  --md-on-secondary: #0f172a;
+  --md-secondary-container: #232838;
+  --md-on-secondary-container: #e2e8f0;
+
+  --md-tertiary: #5eead4;
+  --md-on-tertiary: #042f2e;
+  --md-tertiary-container: #134e4a;
+  --md-on-tertiary-container: #ccfbf1;
+
+  --md-error: #fca5a5;
+  --md-on-error: #450a0a;
+  --md-error-container: #7f1d1d;
+  --md-on-error-container: #fee2e2;
+
+  --md-surface: #0f111a;
+  --md-surface-lowest: #090b12;
+  --md-surface-low: #141724;
+  --md-surface-container: #191d2d;
+  --md-surface-high: #202538;
+  --md-surface-highest: #282e45;
+
+  --md-on-surface: #eef2ff;
+  --md-on-surface-variant: #9aa5c4;
+  --md-outline: #64748b;
+  --md-outline-variant: rgba(226, 232, 240, 0.12);
+
+  --md-checker-a: #0c0e16;
+  --md-checker-b: rgba(255, 255, 255, 0.045);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--md-surface);
+    color: var(--md-on-surface);
+  }
 }
 
 @layer utilities {
@@ -11,25 +100,28 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .m3-ease {
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
   .canvas-checkerboard {
-    background-color: #09090b;
+    background-color: var(--md-checker-a);
     background-image:
-      linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
-      linear-gradient(-45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
-      linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%);
+      linear-gradient(45deg, var(--md-checker-b) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--md-checker-b) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--md-checker-b) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--md-checker-b) 75%);
     background-size: 20px 20px;
     background-position: 0 0, 0 10px, 10px -10px, -10px 0;
   }
 
-  .canvas-dotgrid {
-    background-color: #09090b;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-    background-size: 20px 20px;
+  .m3-touch-target {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 
-/* Precision graphite scrollbars */
+/* M3 Expressive Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -38,44 +130,46 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(113, 113, 122, 0.35);
-  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.55);
+  background: rgba(148, 163, 184, 0.55);
 }
 
-/* Minimalist graphite range inputs */
-input[type="range"].graphite-slider {
+/* M3 Slider Control */
+input[type="range"].m3-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
+  height: 6px;
   border-radius: 999px;
-  background: #27272a;
+  background: var(--md-surface-highest);
   outline: none;
+  cursor: pointer;
 }
 
-input[type="range"].graphite-slider::-webkit-slider-thumb {
+input[type="range"].m3-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
-  background: #fafafa;
-  border: 1px solid #09090b;
+  background: var(--md-primary);
+  border: 2px solid var(--md-surface-lowest);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1);
 }
 
-input[type="range"].graphite-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+input[type="range"].m3-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
 }
 
-input[type="range"].graphite-slider::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
+input[type="range"].m3-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
-  background: #fafafa;
-  border: 1px solid #09090b;
+  background: var(--md-primary);
+  border: 2px solid var(--md-surface-lowest);
   cursor: pointer;
 }

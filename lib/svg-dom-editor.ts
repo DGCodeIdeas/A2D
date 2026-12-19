@@ -137,8 +137,9 @@ export function ensureElementIds(svg: string): string {
   let changed = false;
   let seq = 1;
   doc.documentElement.querySelectorAll(DRAWABLE_SELECTOR).forEach((el) => {
+    const idx = seq++;
     if (!el.getAttribute("id")) {
-      el.setAttribute("id", `el-${seq++}-${Math.random().toString(36).slice(2, 6)}`);
+      el.setAttribute("id", `el-node-${idx}`);
       changed = true;
     }
   });
@@ -586,7 +587,7 @@ export function appendDrawnElement(
 
 export function deleteElementsByIds(svg: string, ids: string[]): string {
   if (!ids.length) return svg;
-  const doc = parseSvgDoc(svg);
+  const doc = parseSvgDoc(ensureElementIds(svg));
   if (!doc) return svg;
   for (const id of ids) {
     const el = doc.getElementById(id);
@@ -598,7 +599,7 @@ export function deleteElementsByIds(svg: string, ids: string[]): string {
 }
 
 export function extractElementsMarkup(svg: string, ids: string[]): string[] {
-  const doc = parseSvgDoc(svg);
+  const doc = parseSvgDoc(ensureElementIds(svg));
   if (!doc) return [];
   const ser = new XMLSerializer();
   const out: string[] = [];
@@ -665,7 +666,7 @@ export function setElementStyle(
   }
 ): string {
   if (!elementIds.length) return svg;
-  const doc = parseSvgDoc(svg);
+  const doc = parseSvgDoc(ensureElementIds(svg));
   if (!doc) return svg;
   for (const id of elementIds) {
     const el = doc.getElementById(id);
@@ -700,7 +701,7 @@ export function getElementInspectInfo(
   strokeWidth: number;
   opacity: number;
 } | null {
-  const doc = parseSvgDoc(svg);
+  const doc = parseSvgDoc(ensureElementIds(svg));
   if (!doc) return null;
   const el = doc.getElementById(elementId);
   if (!el) return null;
@@ -833,7 +834,7 @@ export function moveElementZOrder(
   elementId: string,
   dir: "forward" | "backward"
 ): string {
-  const doc = parseSvgDoc(svg);
+  const doc = parseSvgDoc(ensureElementIds(svg));
   if (!doc) return svg;
   const el = doc.getElementById(elementId);
   if (!el || !el.parentNode) return svg;

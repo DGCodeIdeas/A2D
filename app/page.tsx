@@ -5,10 +5,17 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   Sparkles,
   Sliders,
-  Layers,
   AlertCircle,
   CheckCircle2,
   RotateCcw,
+  Grid2x2,
+  Download,
+  FolderOpen,
+  Gamepad2,
+  HelpCircle,
+  Sun,
+  Moon,
+  PenTool,
 } from "lucide-react";
 import { StudioErrorBoundary } from "@/components/error-boundary";
 import { StudioHeader, type ExtendedCanvasViewMode } from "@/components/studio-header";
@@ -18,6 +25,8 @@ import { InspectorPanel } from "@/components/inspector-panel";
 import { SpriteAtlasStudio } from "@/components/sprite-atlas-studio";
 import { LibraryDrawer } from "@/components/library-drawer";
 import { WebGameModal } from "@/components/web-game-modal";
+import { DesktopOnlyModal } from "@/components/desktop-only-gate";
+import { WelcomeOnboardingModal, AboutLegalModal } from "@/components/onboarding-and-legal";
 import {
   CanvasSizeDialog,
   ColorAdjustDialog,
@@ -119,7 +128,7 @@ function computeProjectSignature(p: StudioProject): string {
   });
 }
 
-function GraphiteStudioWorkspace() {
+function AetherStudioWorkspace() {
   const [project, setProject] = useState<StudioProject>(STARTER_TEMPLATES[0]);
   const [savedSnapshot, setSavedSnapshot] = useState<StudioProject>(STARTER_TEMPLATES[0]);
   const [savedSignature, setSavedSignature] = useState<string>(() =>
@@ -161,7 +170,14 @@ function GraphiteStudioWorkspace() {
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
-  const [mobileTab, setMobileTab] = useState<"generator" | "canvas" | "inspector">("canvas");
+  const [mobileTab, setMobileTab] = useState<"generator" | "canvas" | "atlas" | "inspector">(
+    "canvas"
+  );
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [welcomeOpen, setWelcomeOpen] = useState<boolean>(false);
+  const [aboutOpen, setAboutOpen] = useState<boolean>(false);
+  const [desktopOnlyFeature, setDesktopOnlyFeature] = useState<string | null>(null);
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(false);
 
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isReTracing, setIsReTracing] = useState<boolean>(false);
@@ -221,13 +237,56 @@ function GraphiteStudioWorkspace() {
     }, 3200);
   }, []);
 
-  // Bootstrap local storage, responsive rails, providers, draft recovery, and Firebase auth
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem("aether2d_theme", next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleCloseWelcome = useCallback(() => {
+    setWelcomeOpen(false);
+    try {
+      localStorage.setItem("aether2d_welcome_seen_v1", "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("dark", theme === "dark");
+    }
+  }, [theme]);
+
+  // Bootstrap local storage, responsive rails, theme, onboarding, providers, draft recovery, and Firebase auth
   useEffect(() => {
     testFirestoreConnection();
 
+    const updateCompact = () => {
+      setIsCompactViewport(window.innerWidth < 1024);
+    };
+
     const raf = requestAnimationFrame(() => {
+      updateCompact();
       if (window.innerWidth < 1280) {
         setInspectorOpen(false);
+      }
+      try {
+        const storedTheme = localStorage.getItem("aether2d_theme");
+        if (storedTheme === "light" || storedTheme === "dark") {
+          setTheme(storedTheme);
+        }
+        if (!localStorage.getItem("aether2d_welcome_seen_v1")) {
+          setWelcomeOpen(true);
+        }
+      } catch {
+        // ignore storage errors
       }
       setLocalProjects(loadLocalProjects());
       setFolders(loadLocalFolders());
@@ -236,6 +295,8 @@ function GraphiteStudioWorkspace() {
         setRecoveredDraft(draft);
       }
     });
+
+    window.addEventListener("resize", updateCompact);
 
     fetch("/api/providers")
       .then((r) => (r.ok ? r.json() : null))
@@ -255,6 +316,7 @@ function GraphiteStudioWorkspace() {
     });
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updateCompact);
       unsub();
     };
   }, []);
@@ -436,9 +498,10 @@ function GraphiteStudioWorkspace() {
       setNegativePrompt(hydrated.negativePrompt || "");
       if (hydrated.focusMode) setFocusMode(hydrated.focusMode);
       if (hydrated.traceSettings) setTraceSettings(hydrated.traceSettings);
-      setViewMode(hydrated.assetType === "sprite-atlas" ? "atlas" : "vector");
+      const isAtlas = hydrated.assetType === "sprite-atlas";
+      setViewMode(isAtlas ? "atlas" : "vector");
       setAtlasSyncNonce((n) => n + 1);
-      setMobileTab("canvas");
+      setMobileTab(isAtlas ? "atlas" : "canvas");
     },
     []
   );
@@ -1261,7 +1324,7 @@ function GraphiteStudioWorkspace() {
   const viewportMode: CanvasViewMode = viewMode === "atlas" ? "vector" : viewMode;
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#09090B] text-zinc-100">
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--md-surface)] text-[var(--md-on-surface)]">
       {/* Hidden Direct File Importer for File -> Import SVG or Image */}
       <input
         ref={importFileRef}
@@ -1292,7 +1355,10 @@ function GraphiteStudioWorkspace() {
         lastSavedAt={lastSavedAt}
         onChangeTitle={(title) => setProject((p) => ({ ...p, title }))}
         viewMode={viewMode}
-        onChangeViewMode={setViewMode}
+        onChangeViewMode={(nextMode) => {
+          setViewMode(nextMode);
+          setMobileTab(nextMode === "atlas" ? "atlas" : "canvas");
+        }}
         hasSourceImage={Boolean(project.sourceImageUrl)}
         zoom={zoom}
         onZoomIn={() => setZoom((z) => Math.min(4, Number((z + 0.2).toFixed(2))))}
@@ -1308,6 +1374,11 @@ function GraphiteStudioWorkspace() {
         onToggleSidebar={() => setSidebarOpen((s) => !s)}
         inspectorOpen={inspectorOpen}
         onToggleInspector={() => setInspectorOpen((i) => !i)}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onOpenAbout={() => setAboutOpen(true)}
+        onOpenWelcome={() => setWelcomeOpen(true)}
+        onTriggerDesktopOnly={(featureName) => setDesktopOnlyFeature(featureName)}
         canUndo={historyPast.length > 0}
         canRedo={historyFuture.length > 0}
         onUndo={handleUndo}
@@ -1416,40 +1487,167 @@ function GraphiteStudioWorkspace() {
         onSignOut={handleSignOut}
       />
 
-      {/* Full-Stage Workspace */}
-      {viewMode === "atlas" ? (
-        <div className="flex-1 flex overflow-hidden">
-          <SpriteAtlasStudio
-            key={`${project.id}-${atlasSyncNonce}`}
-            projectTitle={project.title}
-            initialPrompt={prompt || project.prompt}
-            initialNegativePrompt={negativePrompt || project.negativePrompt || ""}
-            initialRecipe={project.atlasRecipe}
-            providers={providers}
-            selectedModelId={selectedModelId}
-            onSelectModelId={setSelectedModelId}
-            onSaveAtlasRecipe={(recipe: AtlasRecipe, neg: string) => {
-              setNegativePrompt(neg);
-              setProject((p) => ({
-                ...p,
-                assetType: "sprite-atlas",
-                focusMode: "game-asset",
-                negativePrompt: neg,
-                atlasRecipe: recipe,
-                updatedAt: Date.now(),
-              }));
-            }}
-            onVectorizeCellToCanvas={(imageUrl, poseLabel) =>
-              void handleVectorizeCellToCanvas(imageUrl, poseLabel)
-            }
-            onNotify={showToast}
-            onError={setErrorMsg}
-          />
-        </div>
-      ) : (
-        <>
-          {/* Desktop & Laptop 3-Pane Workspace */}
-          <div className="hidden lg:flex flex-1 overflow-hidden relative">
+      {/* Desktop & Laptop Workspace with M3 Navigation Rail */}
+      <div className="hidden lg:flex flex-1 overflow-hidden relative">
+        <aside
+          aria-label="Workspace Navigation"
+          className="w-[72px] shrink-0 bg-[var(--md-surface-low)] border-r border-[var(--md-outline-variant)] flex flex-col items-center py-3 justify-between select-none"
+        >
+          <div className="flex flex-col items-center gap-2 w-full px-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (viewMode === "atlas") {
+                  setViewMode("vector");
+                  setSidebarOpen(true);
+                } else {
+                  setSidebarOpen((s) => !s);
+                }
+              }}
+              className="w-full flex flex-col items-center gap-1 py-1.5 rounded-2xl transition-colors cursor-pointer group"
+              title="Toggle AI & Trace Generator Sidebar"
+            >
+              <span
+                className={`w-12 h-8 rounded-full flex items-center justify-center transition-colors ${
+                  viewMode !== "atlas" && sidebarOpen
+                    ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]"
+                    : "text-[var(--md-on-surface-variant)] group-hover:bg-[var(--md-surface-high)]"
+                }`}
+              >
+                <Sliders className="w-4 h-4" />
+              </span>
+              <span className="text-[10px] font-medium text-[var(--md-on-surface-variant)]">
+                Create
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode("vector");
+                setMobileTab("canvas");
+              }}
+              className="w-full flex flex-col items-center gap-1 py-1.5 rounded-2xl transition-colors cursor-pointer group"
+              title="Vector Canvas Studio"
+            >
+              <span
+                className={`w-12 h-8 rounded-full flex items-center justify-center transition-colors ${
+                  viewMode !== "atlas"
+                    ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]"
+                    : "text-[var(--md-on-surface-variant)] group-hover:bg-[var(--md-surface-high)]"
+                }`}
+              >
+                <PenTool className="w-4 h-4" />
+              </span>
+              <span className="text-[10px] font-medium text-[var(--md-on-surface)]">
+                Vector
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAtlasSyncNonce((n) => n + 1);
+                setViewMode("atlas");
+                setMobileTab("atlas");
+              }}
+              className="w-full flex flex-col items-center gap-1 py-1.5 rounded-2xl transition-colors cursor-pointer group"
+              title="2D Sprite Atlas Studio"
+            >
+              <span
+                className={`w-12 h-8 rounded-full flex items-center justify-center transition-colors ${
+                  viewMode === "atlas"
+                    ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]"
+                    : "text-[var(--md-on-surface-variant)] group-hover:bg-[var(--md-surface-high)]"
+                }`}
+              >
+                <Grid2x2 className="w-4 h-4" />
+              </span>
+              <span className="text-[10px] font-medium text-[var(--md-on-surface)]">
+                Atlas
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLibraryOpen(true)}
+              className="w-full flex flex-col items-center gap-1 py-1.5 rounded-2xl transition-colors cursor-pointer group"
+              title="Project Hub"
+            >
+              <span className="w-12 h-8 rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] group-hover:bg-[var(--md-surface-high)] transition-colors">
+                <FolderOpen className="w-4 h-4" />
+              </span>
+              <span className="text-[10px] font-medium text-[var(--md-on-surface-variant)]">
+                Hub
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSandboxOpen(true)}
+              className="w-full flex flex-col items-center gap-1 py-1.5 rounded-2xl transition-colors cursor-pointer group"
+              title="2D Game Engine Sandbox"
+            >
+              <span className="w-12 h-8 rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] group-hover:bg-[var(--md-surface-high)] transition-colors">
+                <Gamepad2 className="w-4 h-4" />
+              </span>
+              <span className="text-[10px] font-medium text-[var(--md-on-surface-variant)]">
+                Sandbox
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-col items-center gap-1.5 w-full px-1.5">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Material 3 Theme`}
+              className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-high)] transition-colors cursor-pointer"
+            >
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAboutOpen(true)}
+              title="About Aether2D Studio, Shortcuts & Legal"
+              className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-high)] transition-colors cursor-pointer"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+          </div>
+        </aside>
+
+        {viewMode === "atlas" ? (
+          <div className="flex-1 flex overflow-hidden">
+            <SpriteAtlasStudio
+              key={`${project.id}-${atlasSyncNonce}`}
+              projectTitle={project.title}
+              initialPrompt={prompt || project.prompt}
+              initialNegativePrompt={negativePrompt || project.negativePrompt || ""}
+              initialRecipe={project.atlasRecipe}
+              providers={providers}
+              selectedModelId={selectedModelId}
+              onSelectModelId={setSelectedModelId}
+              onSaveAtlasRecipe={(recipe: AtlasRecipe, neg: string) => {
+                setNegativePrompt(neg);
+                setProject((p) => ({
+                  ...p,
+                  assetType: "sprite-atlas",
+                  focusMode: "game-asset",
+                  negativePrompt: neg,
+                  atlasRecipe: recipe,
+                  updatedAt: Date.now(),
+                }));
+              }}
+              onVectorizeCellToCanvas={(imageUrl, poseLabel) =>
+                void handleVectorizeCellToCanvas(imageUrl, poseLabel)
+              }
+              onNotify={showToast}
+              onError={setErrorMsg}
+            />
+          </div>
+        ) : (
+          <div className="flex-1 flex overflow-hidden relative">
             {sidebarOpen && (
               <GeneratorSidebar
                 providers={providers}
@@ -1478,6 +1676,7 @@ function GraphiteStudioWorkspace() {
                 onOpenAtlasWithPrompt={() => {
                   setAtlasSyncNonce((n) => n + 1);
                   setViewMode("atlas");
+                  setMobileTab("atlas");
                 }}
                 onReTrace={handleReTrace}
                 onEnhancePrompt={handleEnhancePrompt}
@@ -1494,6 +1693,7 @@ function GraphiteStudioWorkspace() {
                 zoom={zoom}
                 onChangeZoom={setZoom}
                 showGrid={showGrid}
+                onToggleGrid={() => setShowGrid((g) => !g)}
                 showRulers={showRulers}
                 snapToGrid={snapToGrid}
                 activeTool={activeTool}
@@ -1518,6 +1718,7 @@ function GraphiteStudioWorkspace() {
                   }
                 }}
                 onSelectSimilarColor={handleSelectSimilarColor}
+                onTriggerDesktopOnly={(featureName) => setDesktopOnlyFeature(featureName)}
                 isProcessing={isGenerating || isReTracing}
                 processingLabel={processingLabel}
                 svgContainerRef={svgContainerRef}
@@ -1547,152 +1748,282 @@ function GraphiteStudioWorkspace() {
                 }
                 onOpenSandbox={() => setSandboxOpen(true)}
                 onNotify={showToast}
+                isCompactViewport={false}
               />
             )}
           </div>
+        )}
+      </div>
 
-          {/* Tablet / Mobile Layout */}
-          <div className="flex lg:hidden flex-1 flex-col overflow-hidden relative">
-            <div className="flex-1 overflow-hidden flex flex-col">
-              {mobileTab === "generator" && (
-                <GeneratorSidebar
-                  providers={providers}
-                  selectedModelId={selectedModelId}
-                  onSelectModelId={setSelectedModelId}
-                  focusMode={focusMode}
-                  onChangeFocusMode={setFocusMode}
-                  prompt={prompt}
-                  onChangePrompt={setPrompt}
-                  negativePrompt={negativePrompt}
-                  onChangeNegativePrompt={setNegativePrompt}
-                  aspectRatio={aspectRatio}
-                  onChangeAspectRatio={setAspectRatio}
-                  transparentBg={transparentBg}
-                  onChangeTransparentBg={setTransparentBg}
-                  nativeSvgLayering={nativeSvgLayering}
-                  onChangeNativeSvgLayering={setNativeSvgLayering}
-                  styleBias={styleBias}
-                  onChangeStyleBias={setStyleBias}
-                  traceSettings={traceSettings}
-                  onChangeTraceSettings={setTraceSettings}
-                  hasSourceImage={Boolean(project.sourceImageUrl)}
-                  onGenerate={handleGenerate}
-                  onUploadAndTrace={handleUploadAndTrace}
-                  onImportSvgText={handleImportSvgText}
-                  onOpenAtlasWithPrompt={() => {
-                    setAtlasSyncNonce((n) => n + 1);
-                    setViewMode("atlas");
-                  }}
-                  onReTrace={handleReTrace}
-                  onEnhancePrompt={handleEnhancePrompt}
-                  isGenerating={isGenerating}
-                  isReTracing={isReTracing}
-                  isEnhancing={isEnhancing}
-                />
-              )}
-              {mobileTab === "canvas" && (
-                <ViewportCanvas
-                  project={project}
-                  viewMode={viewportMode}
-                  zoom={zoom}
-                  onChangeZoom={setZoom}
-                  showGrid={showGrid}
-                  showRulers={showRulers}
-                  snapToGrid={snapToGrid}
-                  activeTool={activeTool}
-                  onChangeTool={setActiveTool}
-                  toolOptions={toolOptions}
-                  onChangeToolOptions={setToolOptions}
-                  selectedElementIds={selectedElementIds}
-                  onChangeSelection={setSelectedElementIds}
-                  activeLayerId={activeLayerId}
-                  onUpdateSvg={commitSvgChange}
-                  onCut={handleCutSelection}
-                  onCopy={handleCopySelection}
-                  onPaste={handlePasteSelection}
-                  onDuplicate={handleDuplicateSelection}
-                  onDelete={handleDeleteSelection}
-                  onMoveZ={(dir) => {
-                    if (selectedElementIds[0]) {
-                      commitSvgChange(
-                        moveElementZOrder(project.svg, selectedElementIds[0], dir),
-                        true
-                      );
-                    }
-                  }}
-                  onSelectSimilarColor={handleSelectSimilarColor}
-                  isProcessing={isGenerating || isReTracing}
-                  processingLabel={processingLabel}
-                  svgContainerRef={svgContainerRef}
-                />
-              )}
-              {mobileTab === "inspector" && (
-                <InspectorPanel
-                  project={project}
-                  activeLayerId={activeLayerId}
-                  onSelectLayer={setActiveLayerId}
-                  onUpdateSvg={commitSvgChange}
-                  onUpdateProjectMeta={(patch) =>
-                    setProject((p) => ({ ...p, ...patch, updatedAt: Date.now() }))
-                  }
-                  folders={folders}
-                  versions={versions}
-                  loadingVersions={loadingVersions}
-                  onCreateCheckpoint={handleCreateCheckpoint}
-                  onRestoreVersion={handleRestoreVersion}
-                  onBranchVersion={handleBranchVersion}
-                  onDeleteVersion={handleDeleteVersion}
-                  onExportBundle={() =>
-                    exportProjectsBundleFile(project.title, [project], folders, {
-                      [project.id]: versions,
-                    })
-                  }
-                  onOpenSandbox={() => setSandboxOpen(true)}
-                  onNotify={showToast}
-                />
-              )}
-            </div>
+      {/* Tablet & Mobile Responsive Workspace with 4-Tab M3 Bottom Navigation */}
+      <div className="flex lg:hidden flex-1 flex-col overflow-hidden relative">
+        <div className="flex-1 overflow-hidden flex flex-col">
+          {mobileTab === "generator" && (
+            <GeneratorSidebar
+              providers={providers}
+              selectedModelId={selectedModelId}
+              onSelectModelId={setSelectedModelId}
+              focusMode={focusMode}
+              onChangeFocusMode={setFocusMode}
+              prompt={prompt}
+              onChangePrompt={setPrompt}
+              negativePrompt={negativePrompt}
+              onChangeNegativePrompt={setNegativePrompt}
+              aspectRatio={aspectRatio}
+              onChangeAspectRatio={setAspectRatio}
+              transparentBg={transparentBg}
+              onChangeTransparentBg={setTransparentBg}
+              nativeSvgLayering={nativeSvgLayering}
+              onChangeNativeSvgLayering={setNativeSvgLayering}
+              styleBias={styleBias}
+              onChangeStyleBias={setStyleBias}
+              traceSettings={traceSettings}
+              onChangeTraceSettings={setTraceSettings}
+              hasSourceImage={Boolean(project.sourceImageUrl)}
+              onGenerate={handleGenerate}
+              onUploadAndTrace={handleUploadAndTrace}
+              onImportSvgText={handleImportSvgText}
+              onOpenAtlasWithPrompt={() => {
+                setAtlasSyncNonce((n) => n + 1);
+                setViewMode("atlas");
+                setMobileTab("atlas");
+              }}
+              onReTrace={handleReTrace}
+              onEnhancePrompt={handleEnhancePrompt}
+              isGenerating={isGenerating}
+              isReTracing={isReTracing}
+              isEnhancing={isEnhancing}
+            />
+          )}
 
-            <nav className="h-12 border-t border-white/[0.08] bg-[#111214] grid grid-cols-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => setMobileTab("generator")}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-                  mobileTab === "generator" ? "text-zinc-100" : "text-zinc-500"
-                }`}
-              >
-                <Sliders className="w-4 h-4" />
-                <span>Create</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileTab("canvas")}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-                  mobileTab === "canvas" ? "text-zinc-100" : "text-zinc-500"
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Canvas</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileTab("inspector")}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-                  mobileTab === "inspector" ? "text-zinc-100" : "text-zinc-500"
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>Inspector</span>
-              </button>
-            </nav>
-          </div>
-        </>
-      )}
+          {mobileTab === "canvas" && (
+            <ViewportCanvas
+              project={project}
+              viewMode={viewportMode}
+              zoom={zoom}
+              onChangeZoom={setZoom}
+              showGrid={showGrid}
+              onToggleGrid={() => setShowGrid((g) => !g)}
+              showRulers={showRulers}
+              snapToGrid={snapToGrid}
+              activeTool={activeTool}
+              onChangeTool={setActiveTool}
+              toolOptions={toolOptions}
+              onChangeToolOptions={setToolOptions}
+              selectedElementIds={selectedElementIds}
+              onChangeSelection={setSelectedElementIds}
+              activeLayerId={activeLayerId}
+              onUpdateSvg={commitSvgChange}
+              onCut={handleCutSelection}
+              onCopy={handleCopySelection}
+              onPaste={handlePasteSelection}
+              onDuplicate={handleDuplicateSelection}
+              onDelete={handleDeleteSelection}
+              onMoveZ={(dir) => {
+                if (selectedElementIds[0]) {
+                  commitSvgChange(
+                    moveElementZOrder(project.svg, selectedElementIds[0], dir),
+                    true
+                  );
+                }
+              }}
+              onSelectSimilarColor={handleSelectSimilarColor}
+              onTriggerDesktopOnly={(featureName) => setDesktopOnlyFeature(featureName)}
+              isProcessing={isGenerating || isReTracing}
+              processingLabel={processingLabel}
+              svgContainerRef={svgContainerRef}
+            />
+          )}
+
+          {mobileTab === "atlas" && (
+            <SpriteAtlasStudio
+              key={`mobile-${project.id}-${atlasSyncNonce}`}
+              projectTitle={project.title}
+              initialPrompt={prompt || project.prompt}
+              initialNegativePrompt={negativePrompt || project.negativePrompt || ""}
+              initialRecipe={project.atlasRecipe}
+              providers={providers}
+              selectedModelId={selectedModelId}
+              onSelectModelId={setSelectedModelId}
+              onSaveAtlasRecipe={(recipe: AtlasRecipe, neg: string) => {
+                setNegativePrompt(neg);
+                setProject((p) => ({
+                  ...p,
+                  assetType: "sprite-atlas",
+                  focusMode: "game-asset",
+                  negativePrompt: neg,
+                  atlasRecipe: recipe,
+                  updatedAt: Date.now(),
+                }));
+              }}
+              onVectorizeCellToCanvas={(imageUrl, poseLabel) =>
+                void handleVectorizeCellToCanvas(imageUrl, poseLabel)
+              }
+              onNotify={showToast}
+              onError={setErrorMsg}
+            />
+          )}
+
+          {mobileTab === "inspector" && (
+            <InspectorPanel
+              project={project}
+              activeLayerId={activeLayerId}
+              onSelectLayer={setActiveLayerId}
+              onUpdateSvg={commitSvgChange}
+              onUpdateProjectMeta={(patch) =>
+                setProject((p) => ({ ...p, ...patch, updatedAt: Date.now() }))
+              }
+              folders={folders}
+              versions={versions}
+              loadingVersions={loadingVersions}
+              onCreateCheckpoint={handleCreateCheckpoint}
+              onRestoreVersion={handleRestoreVersion}
+              onBranchVersion={handleBranchVersion}
+              onDeleteVersion={handleDeleteVersion}
+              onExportBundle={() =>
+                exportProjectsBundleFile(project.title, [project], folders, {
+                  [project.id]: versions,
+                })
+              }
+              onOpenSandbox={() => setSandboxOpen(true)}
+              onNotify={showToast}
+              isCompactViewport={isCompactViewport}
+              onSwitchToCanvasMobile={() => {
+                setViewMode("vector");
+                setMobileTab("canvas");
+              }}
+              onSwitchToAtlasMobile={() => {
+                setAtlasSyncNonce((n) => n + 1);
+                setViewMode("atlas");
+                setMobileTab("atlas");
+              }}
+            />
+          )}
+        </div>
+
+        <nav
+          aria-label="Mobile Studio Navigation"
+          className="h-[60px] shrink-0 border-t border-[var(--md-outline-variant)] bg-[var(--md-surface-low)] grid grid-cols-4 px-1"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setMobileTab("generator");
+              if (viewMode === "atlas") setViewMode("vector");
+            }}
+            className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+          >
+            <span
+              className={`px-3.5 py-0.5 rounded-full transition-colors ${
+                mobileTab === "generator"
+                  ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]"
+                  : "text-[var(--md-on-surface-variant)]"
+              }`}
+            >
+              <Sliders className="w-4 h-4" />
+            </span>
+            <span
+              className={`text-[11px] font-medium ${
+                mobileTab === "generator"
+                  ? "text-[var(--md-on-surface)]"
+                  : "text-[var(--md-on-surface-variant)]"
+              }`}
+            >
+              Create
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileTab("canvas");
+              if (viewMode === "atlas") setViewMode("vector");
+            }}
+            className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+          >
+            <span
+              className={`px-3.5 py-0.5 rounded-full transition-colors ${
+                mobileTab === "canvas"
+                  ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]"
+                  : "text-[var(--md-on-surface-variant)]"
+              }`}
+            >
+              <Sparkles className="w-4 h-4" />
+            </span>
+            <span
+              className={`text-[11px] font-medium ${
+                mobileTab === "canvas"
+                  ? "text-[var(--md-on-surface)]"
+                  : "text-[var(--md-on-surface-variant)]"
+              }`}
+            >
+              Canvas
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAtlasSyncNonce((n) => n + 1);
+              setViewMode("atlas");
+              setMobileTab("atlas");
+            }}
+            className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+          >
+            <span
+              className={`px-3.5 py-0.5 rounded-full transition-colors ${
+                mobileTab === "atlas"
+                  ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]"
+                  : "text-[var(--md-on-surface-variant)]"
+              }`}
+            >
+              <Grid2x2 className="w-4 h-4" />
+            </span>
+            <span
+              className={`text-[11px] font-medium ${
+                mobileTab === "atlas"
+                  ? "text-[var(--md-on-surface)]"
+                  : "text-[var(--md-on-surface-variant)]"
+              }`}
+            >
+              Atlas
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileTab("inspector");
+              if (viewMode === "atlas") setViewMode("vector");
+            }}
+            className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+          >
+            <span
+              className={`px-3.5 py-0.5 rounded-full transition-colors ${
+                mobileTab === "inspector"
+                  ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]"
+                  : "text-[var(--md-on-surface-variant)]"
+              }`}
+            >
+              <Download className="w-4 h-4" />
+            </span>
+            <span
+              className={`text-[11px] font-medium ${
+                mobileTab === "inspector"
+                  ? "text-[var(--md-on-surface)]"
+                  : "text-[var(--md-on-surface-variant)]"
+              }`}
+            >
+              Export
+            </span>
+          </button>
+        </nav>
+      </div>
 
       {/* Auto-Save Draft Recovery Banner */}
       {recoveredDraft && (
-        <div className="fixed bottom-14 lg:bottom-4 left-4 z-50 bg-[#18181B] border border-sky-500/40 text-zinc-100 px-3.5 py-2.5 rounded-lg text-xs shadow-xl flex items-center gap-3">
-          <RotateCcw className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+        <div className="fixed bottom-[68px] lg:bottom-4 left-4 z-50 bg-[var(--md-surface-container)] border border-[var(--md-primary)]/40 text-[var(--md-on-surface)] px-4 py-2.5 rounded-2xl text-xs shadow-xl flex items-center gap-3">
+          <RotateCcw className="w-4 h-4 text-[var(--md-primary)] shrink-0" />
           <span>Unsaved draft recovered: &ldquo;{recoveredDraft.title}&rdquo;</span>
           <button
             type="button"
@@ -1701,7 +2032,7 @@ function GraphiteStudioWorkspace() {
               setRecoveredDraft(null);
               showToast("Restored auto-saved draft");
             }}
-            className="px-2 py-1 rounded bg-zinc-100 text-zinc-950 font-semibold cursor-pointer"
+            className="min-h-[34px] px-3 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] font-semibold cursor-pointer"
           >
             Restore
           </button>
@@ -1711,22 +2042,22 @@ function GraphiteStudioWorkspace() {
               clearAutoSaveDraft();
               setRecoveredDraft(null);
             }}
-            className="text-zinc-400 hover:text-white cursor-pointer"
+            className="text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] cursor-pointer"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Floating Notifications */}
+      {/* Floating Notifications (M3 Snackbars) */}
       {errorMsg && (
-        <div className="fixed bottom-14 lg:bottom-4 right-4 z-50 max-w-md bg-red-950/95 border border-red-800/80 text-red-100 px-3.5 py-2.5 rounded-lg text-xs shadow-xl flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+        <div className="fixed bottom-[68px] lg:bottom-4 right-4 z-50 max-w-md bg-[var(--md-error-container)] border border-[var(--md-error)]/40 text-[var(--md-on-error-container)] px-4 py-3 rounded-2xl text-xs shadow-xl flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 text-[var(--md-error)] shrink-0 mt-0.5" />
           <span className="flex-1 leading-relaxed">{errorMsg}</span>
           <button
             type="button"
             onClick={() => setErrorMsg(null)}
-            className="text-red-300 hover:text-white cursor-pointer"
+            className="opacity-80 hover:opacity-100 cursor-pointer text-base leading-none"
           >
             &times;
           </button>
@@ -1734,8 +2065,8 @@ function GraphiteStudioWorkspace() {
       )}
 
       {toastMsg && (
-        <div className="fixed bottom-14 lg:bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[#18181B] border border-white/[0.12] text-zinc-100 px-3.5 py-2 rounded-lg text-xs shadow-xl flex items-center gap-2">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        <div className="fixed bottom-[68px] lg:bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[var(--md-surface-highest)] border border-[var(--md-outline-variant)] text-[var(--md-on-surface)] px-4 py-2.5 rounded-2xl text-xs shadow-xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[var(--md-tertiary)] shrink-0" />
           <span>{toastMsg}</span>
         </div>
       )}
@@ -1799,7 +2130,10 @@ function GraphiteStudioWorkspace() {
             storageSource: "local",
           };
           loadProjectIntoWorkspace(blank, false);
-          if (openAtlas) setViewMode("atlas");
+          if (openAtlas) {
+            setViewMode("atlas");
+            setMobileTab("atlas");
+          }
           showToast(`Created "${title}" (${width}×${height})`);
         }}
       />
@@ -1832,6 +2166,42 @@ function GraphiteStudioWorkspace() {
         project={project}
         onClose={() => setSandboxOpen(false)}
       />
+
+      <DesktopOnlyModal
+        isOpen={Boolean(desktopOnlyFeature)}
+        featureName={desktopOnlyFeature || "Desktop Workspace Feature"}
+        onClose={() => setDesktopOnlyFeature(null)}
+        onSwitchToAtlas={() => {
+          setDesktopOnlyFeature(null);
+          setAtlasSyncNonce((n) => n + 1);
+          setViewMode("atlas");
+          setMobileTab("atlas");
+        }}
+      />
+
+      <WelcomeOnboardingModal
+        isOpen={welcomeOpen}
+        onClose={handleCloseWelcome}
+        onTryAtlasMode={() => {
+          handleCloseWelcome();
+          setAtlasSyncNonce((n) => n + 1);
+          setViewMode("atlas");
+          setMobileTab("atlas");
+        }}
+        onNewDocument={() => {
+          handleCloseWelcome();
+          setNewDocOpen(true);
+        }}
+      />
+
+      <AboutLegalModal
+        isOpen={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        onReopenWelcome={() => {
+          setAboutOpen(false);
+          setWelcomeOpen(true);
+        }}
+      />
     </div>
   );
 }
@@ -1839,7 +2209,7 @@ function GraphiteStudioWorkspace() {
 export default function Page() {
   return (
     <StudioErrorBoundary>
-      <GraphiteStudioWorkspace />
+      <AetherStudioWorkspace />
     </StudioErrorBoundary>
   );
 }

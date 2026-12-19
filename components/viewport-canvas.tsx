@@ -14,6 +14,11 @@ import {
   Eraser,
   Hand,
   RotateCw,
+  ZoomIn,
+  ZoomOut,
+  Grid,
+  Monitor,
+  Lock,
 } from "lucide-react";
 import { sanitizeSvg } from "@/lib/svg-sanitizer";
 import {
@@ -35,6 +40,7 @@ interface ViewportCanvasProps {
   zoom: number;
   onChangeZoom: (next: number) => void;
   showGrid: boolean;
+  onToggleGrid?: () => void;
   showRulers: boolean;
   snapToGrid: boolean;
   activeTool: CanvasTool;
@@ -52,12 +58,18 @@ interface ViewportCanvasProps {
   onDelete: () => void;
   onMoveZ: (dir: "forward" | "backward") => void;
   onSelectSimilarColor: () => void;
+  onTriggerDesktopOnly?: (featureName: string) => void;
   isProcessing: boolean;
   processingLabel: string;
   svgContainerRef: React.RefObject<HTMLDivElement | null>;
 }
 
-const TOOL_BUTTONS: Array<{ id: CanvasTool; label: string; shortcut: string; Icon: React.ComponentType<{ className?: string }> }> = [
+const TOOL_BUTTONS: Array<{
+  id: CanvasTool;
+  label: string;
+  shortcut: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
   { id: "select", label: "Select & Transform", shortcut: "V", Icon: MousePointer },
   { id: "pen", label: "Freehand Pen", shortcut: "P", Icon: PenTool },
   { id: "rect", label: "Rectangle", shortcut: "R", Icon: Square },
@@ -78,6 +90,7 @@ export function ViewportCanvas({
   zoom,
   onChangeZoom,
   showGrid,
+  onToggleGrid,
   showRulers,
   snapToGrid,
   activeTool,
@@ -95,6 +108,7 @@ export function ViewportCanvas({
   onDelete,
   onMoveZ,
   onSelectSimilarColor,
+  onTriggerDesktopOnly,
   isProcessing,
   processingLabel,
   svgContainerRef,
@@ -108,12 +122,23 @@ export function ViewportCanvas({
   const [drawStart, setDrawStart] = useState<{ x: number; y: number } | null>(null);
   const [drawCurrent, setDrawCurrent] = useState<{ x: number; y: number } | null>(null);
   const [penPoints, setPenPoints] = useState<Array<{ x: number; y: number }>>([]);
-  const [textDraft, setTextDraft] = useState<{ x: number; y: number; value: string } | null>(null);
+  const [textDraft, setTextDraft] = useState<{
+    x: number;
+    y: number;
+    value: string;
+  } | null>(null);
 
-  // Selection Bounding Box in SVG coordinates
-  const [selBBox, setSelBBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [selBBox, setSelBBox] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
   const [dragMode, setDragMode] = useState<"none" | "move" | "scale" | "rotate">("none");
-  const [snapGuide, setSnapGuide] = useState<{ cx: boolean; cy: boolean }>({ cx: false, cy: false });
+  const [snapGuide, setSnapGuide] = useState<{ cx: boolean; cy: boolean }>({
+    cx: false,
+    cy: false,
+  });
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -127,20 +152,41 @@ export function ViewportCanvas({
     initialSvgSnapshot: "",
   });
 
-  const safeSvg = useMemo(() => sanitizeSvg(ensureElementIds(project.svg)), [project.svg]);
+  const svgHostRef = useRef<HTMLDivElement>(null);
+
+  const safeSvg = useMemo(() => sanitizeSvg(project.svg), [project.svg]);
   const vb = useMemo(() => parseViewBox(safeSvg), [safeSvg]);
   const hasSource = Boolean(project.sourceImageUrl);
   const effectiveMode: CanvasViewMode =
     viewMode !== "vector" && !hasSource ? "vector" : viewMode;
 
-  // Compute live selection bounding box from DOM whenever selection or SVG updates
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      if (!selectedElementIds.length || !svgContainerRef.current) {
+      const host = svgHostRef.current;
+      if (host) {
+        const rect = host.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          svgContainerRef.current = host;
+        }
+        const svgEl = host.querySelector("svg");
+        if (svgEl) {
+          let seq = 1;
+          svgEl
+            .querySelectorAll("path, rect, circle, ellipse, polygon, polyline, line, text")
+            .forEach((node) => {
+              const idx = seq++;
+              if (!node.getAttribute("id")) {
+                node.setAttribute("id", `el-node-${idx}`);
+              }
+            });
+        }
+      }
+
+      if (!selectedElementIds.length || !svgHostRef.current) {
         setSelBBox(null);
         return;
       }
-      const svgEl = svgContainerRef.current.querySelector("svg");
+      const svgEl = svgHostRef.current.querySelector("svg");
       if (!svgEl) {
         setSelBBox(null);
         return;
@@ -163,7 +209,7 @@ export function ViewportCanvas({
               found = true;
             }
           } catch {
-            // ignore non-rendered hidden node
+            // ignore
           }
         }
       }
@@ -181,9 +227,8 @@ export function ViewportCanvas({
     return () => cancelAnimationFrame(raf);
   }, [selectedElementIds, safeSvg, svgContainerRef]);
 
-  // Convert pointer coordinates accurately into SVG viewBox coordinates
   const clientToSvgPoint = (clientX: number, clientY: number): { x: number; y: number } => {
-    const svgEl = svgContainerRef.current?.querySelector("svg");
+    const svgEl = svgHostRef.current?.querySelector("svg");
     if (!svgEl) return { x: vb.w / 2, y: vb.h / 2 };
     const ctm = svgEl.getScreenCTM();
     if (!ctm) return { x: vb.w / 2, y: vb.h / 2 };
@@ -221,8 +266,9 @@ export function ViewportCanvas({
     setContextMenu(null);
     if (isDraggingSplit || e.button === 2) return;
 
-    // Middle mouse button or Hand tool always pans
-    if (e.button === 1 || activeTool === "pan" || effectiveMode === "source") {
+    // Touch / small screen devices act as clean Preview + Pan canvas (precision vector editing is desktop-only)
+    const isTouchOrSmall = e.pointerType === "touch" || (typeof window !== "undefined" && window.innerWidth < 1024);
+    if (isTouchOrSmall || e.button === 1 || activeTool === "pan" || effectiveMode === "source") {
       setIsPanning(true);
       dragOrigin.current = {
         ...dragOrigin.current,
@@ -241,7 +287,7 @@ export function ViewportCanvas({
 
     if (activeTool === "eyedropper") {
       if (hitId) {
-        const svgEl = svgContainerRef.current?.querySelector("svg");
+        const svgEl = svgHostRef.current?.querySelector("svg");
         const node = svgEl?.getElementById(hitId);
         const fill = node?.getAttribute("fill");
         const stroke = node?.getAttribute("stroke");
@@ -256,7 +302,8 @@ export function ViewportCanvas({
 
     if (activeTool === "bucket") {
       if (hitId) {
-        const nextSvg = setElementStyle(safeSvg, [hitId], { fill: toolOptions.fill });
+        const editable = ensureElementIds(safeSvg);
+        const nextSvg = setElementStyle(editable, [hitId], { fill: toolOptions.fill });
         onUpdateSvg(nextSvg, true);
       }
       return;
@@ -264,7 +311,8 @@ export function ViewportCanvas({
 
     if (activeTool === "eraser") {
       if (hitId) {
-        const nextSvg = deleteElementsByIds(safeSvg, [hitId]);
+        const editable = ensureElementIds(safeSvg);
+        const nextSvg = deleteElementsByIds(editable, [hitId]);
         onChangeSelection(selectedElementIds.filter((id) => id !== hitId));
         onUpdateSvg(nextSvg, true);
       }
@@ -291,7 +339,7 @@ export function ViewportCanvas({
           clientY: e.clientY,
           svgX: pt.x,
           svgY: pt.y,
-          initialSvgSnapshot: safeSvg,
+          initialSvgSnapshot: ensureElementIds(safeSvg),
         };
       } else {
         onChangeSelection([]);
@@ -299,7 +347,6 @@ export function ViewportCanvas({
       return;
     }
 
-    // Drawing tools: Pen, Rect, Round-Rect, Ellipse, Line, Polygon
     setDrawStart(pt);
     setDrawCurrent(pt);
     if (activeTool === "pen") {
@@ -331,7 +378,6 @@ export function ViewportCanvas({
       let updated = dragOrigin.current.initialSvgSnapshot;
 
       if (dragMode === "move") {
-        // Optional center snap hint
         if (selBBox) {
           const movedCx = selBBox.x + selBBox.w / 2 + dx;
           const movedCy = selBBox.y + selBBox.h / 2 + dy;
@@ -388,7 +434,6 @@ export function ViewportCanvas({
 
     if (dragMode !== "none") {
       setDragMode("none");
-      // Push finalized state onto undo stack cleanly
       onUpdateSvg(project.svg, true);
       return;
     }
@@ -458,9 +503,9 @@ export function ViewportCanvas({
 
   return (
     <div className="relative flex-1 h-full flex overflow-hidden select-none">
-      {/* Left 40px Photoshop / Inkscape Canvas Tool Dock */}
+      {/* Desktop-Only Left M3 Precision Vector Tool Rail (>= lg) */}
       {effectiveMode === "vector" && (
-        <div className="w-10 shrink-0 bg-[#111214] border-r border-white/[0.08] py-2 flex flex-col items-center gap-1 overflow-y-auto z-20">
+        <div className="hidden lg:flex w-13 shrink-0 bg-[var(--md-surface-low)] border-r border-[var(--md-outline-variant)] py-2.5 flex-col items-center gap-1 overflow-y-auto z-20">
           {TOOL_BUTTONS.map(({ id, label, shortcut, Icon }) => {
             const active = activeTool === id;
             return (
@@ -469,13 +514,13 @@ export function ViewportCanvas({
                 type="button"
                 onClick={() => onChangeTool(id)}
                 title={`${label} (${shortcut})`}
-                className={`w-7 h-7 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                   active
-                    ? "bg-zinc-100 text-zinc-950"
-                    : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                    ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] shadow-xs"
+                    : "text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-high)]"
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-4 h-4" />
               </button>
             );
           })}
@@ -491,14 +536,15 @@ export function ViewportCanvas({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
         onContextMenu={(e) => {
+          if (typeof window !== "undefined" && window.innerWidth < 1024) return;
           e.preventDefault();
           const rect = containerRef.current?.getBoundingClientRect();
           if (rect) {
             setContextMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top });
           }
         }}
-        className={`relative flex-1 h-full overflow-hidden flex items-center justify-center ${
-          showGrid ? "canvas-checkerboard" : "bg-[#09090B]"
+        className={`relative flex-1 h-full overflow-hidden flex items-center justify-center touch-none ${
+          showGrid ? "canvas-checkerboard" : "bg-[var(--md-surface)]"
         } ${
           isPanning || activeTool === "pan"
             ? "cursor-grab"
@@ -507,17 +553,73 @@ export function ViewportCanvas({
             : "cursor-crosshair"
         }`}
       >
-        {/* Optional Subtle SVG Coordinate Rulers */}
+        {/* Mobile/Tablet Top Preview Bar (< lg) */}
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="lg:hidden absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none"
+        >
+          <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[var(--md-surface-container)]/95 backdrop-blur-md border border-[var(--md-outline-variant)] p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => onChangeZoom(Math.max(0.25, Number((zoom - 0.2).toFixed(2))))}
+              aria-label="Zoom out"
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[var(--md-on-surface)] hover:bg-[var(--md-surface-high)] cursor-pointer"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <span className="font-mono text-xs tabular-nums text-[var(--md-on-surface)] px-1.5">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => onChangeZoom(Math.min(4, Number((zoom + 0.2).toFixed(2))))}
+              aria-label="Zoom in"
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[var(--md-on-surface)] hover:bg-[var(--md-surface-high)] cursor-pointer"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </button>
+            {onToggleGrid && (
+              <button
+                type="button"
+                onClick={onToggleGrid}
+                aria-label="Toggle transparency grid"
+                className={`w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer ${
+                  showGrid
+                    ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]"
+                    : "text-[var(--md-on-surface-variant)]"
+                }`}
+              >
+                <Grid className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {onTriggerDesktopOnly && (
+            <button
+              type="button"
+              onClick={() =>
+                onTriggerDesktopOnly("Precision Pen, Shapes & Path Editor")
+              }
+              className="pointer-events-auto min-h-[40px] px-3.5 rounded-full bg-[var(--md-surface-container)]/95 backdrop-blur-md border border-[var(--md-outline-variant)] text-[11px] font-medium text-[var(--md-on-surface)] inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              <Monitor className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+              <span>Edit Paths</span>
+              <Lock className="w-3 h-3 opacity-70" />
+            </button>
+          )}
+        </div>
+
+        {/* Desktop Coordinate Rulers (>= lg) */}
         {showRulers && effectiveMode === "vector" && (
           <>
-            <div className="absolute top-0 left-4 right-0 h-4 bg-[#111214]/90 border-b border-white/[0.08] flex items-center justify-between px-4 font-mono text-[9px] tabular-nums text-zinc-500 pointer-events-none z-10">
+            <div className="hidden lg:flex absolute top-0 left-5 right-0 h-5 bg-[var(--md-surface-low)]/95 border-b border-[var(--md-outline-variant)] items-center justify-between px-4 font-mono text-[10px] tabular-nums text-[var(--md-on-surface-variant)] pointer-events-none z-10">
               <span>0</span>
               <span>{Math.round(vb.w * 0.25)}</span>
               <span>{Math.round(vb.w * 0.5)}</span>
               <span>{Math.round(vb.w * 0.75)}</span>
               <span>{Math.round(vb.w)} px</span>
             </div>
-            <div className="absolute top-4 bottom-0 left-0 w-4 bg-[#111214]/90 border-r border-white/[0.08] flex flex-col items-center justify-between py-4 font-mono text-[9px] tabular-nums text-zinc-500 pointer-events-none z-10">
+            <div className="hidden lg:flex absolute top-5 bottom-0 left-0 w-5 bg-[var(--md-surface-low)]/95 border-r border-[var(--md-outline-variant)] flex-col items-center justify-between py-4 font-mono text-[10px] tabular-nums text-[var(--md-on-surface-variant)] pointer-events-none z-10">
               <span>0</span>
               <span>{Math.round(vb.h * 0.5)}</span>
               <span>{Math.round(vb.h)}</span>
@@ -533,37 +635,34 @@ export function ViewportCanvas({
           }}
         >
           <div
-            className="relative flex items-center justify-center border border-white/[0.06]"
+            className="relative flex items-center justify-center rounded-xl border border-[var(--md-outline-variant)] shadow-xs"
             style={{
-              width: "min(62vw, 520px)",
-              height: `calc(min(62vw, 520px) * ${(vb.h / vb.w).toFixed(3)})`,
-              maxHeight: "68vh",
+              width: "min(76vw, 520px)",
+              height: `calc(min(76vw, 520px) * ${(vb.h / vb.w).toFixed(3)})`,
+              maxHeight: "64vh",
             }}
           >
-            {/* Vector Layer */}
             {(effectiveMode === "vector" || effectiveMode === "split") && (
               <div
-                ref={svgContainerRef}
+                ref={svgHostRef}
                 className="w-full h-full flex items-center justify-center [&_svg]:w-full [&_svg]:h-full"
                 dangerouslySetInnerHTML={{ __html: safeSvg }}
               />
             )}
 
-            {/* Live Drawing & Selection Overlay SVG mapped 1:1 to exact viewBox */}
+            {/* Live Drawing & Selection Overlay SVG */}
             {effectiveMode === "vector" && (
               <svg
                 viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
                 className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
               >
-                {/* Alignment Center Snap Guides */}
                 {snapGuide.cx && (
-                  <line x1={vb.w / 2} y1={0} x2={vb.w / 2} y2={vb.h} stroke="#38BDF8" strokeWidth={1.2} strokeDasharray="4 4" />
+                  <line x1={vb.w / 2} y1={0} x2={vb.w / 2} y2={vb.h} stroke="#6366F1" strokeWidth={1.2} strokeDasharray="4 4" />
                 )}
                 {snapGuide.cy && (
-                  <line x1={0} y1={vb.h / 2} x2={vb.w} y2={vb.h / 2} stroke="#38BDF8" strokeWidth={1.2} strokeDasharray="4 4" />
+                  <line x1={0} y1={vb.h / 2} x2={vb.w} y2={vb.h / 2} stroke="#6366F1" strokeWidth={1.2} strokeDasharray="4 4" />
                 )}
 
-                {/* Rubber-band ghost preview while drawing */}
                 {drawStart && drawCurrent && activeTool === "rect" && (
                   <rect
                     x={Math.min(drawStart.x, drawCurrent.x)}
@@ -572,7 +671,7 @@ export function ViewportCanvas({
                     height={Math.abs(drawCurrent.y - drawStart.y)}
                     fill={toolOptions.fill}
                     fillOpacity={0.35}
-                    stroke="#38BDF8"
+                    stroke="#6366F1"
                     strokeWidth={1.5}
                     strokeDasharray="4 3"
                   />
@@ -586,7 +685,7 @@ export function ViewportCanvas({
                     rx={toolOptions.cornerRadius}
                     fill={toolOptions.fill}
                     fillOpacity={0.35}
-                    stroke="#38BDF8"
+                    stroke="#6366F1"
                     strokeWidth={1.5}
                   />
                 )}
@@ -598,7 +697,7 @@ export function ViewportCanvas({
                     ry={Math.abs(drawCurrent.y - drawStart.y) / 2}
                     fill={toolOptions.fill}
                     fillOpacity={0.35}
-                    stroke="#38BDF8"
+                    stroke="#6366F1"
                     strokeWidth={1.5}
                   />
                 )}
@@ -608,7 +707,7 @@ export function ViewportCanvas({
                     y1={drawStart.y}
                     x2={drawCurrent.x}
                     y2={drawCurrent.y}
-                    stroke="#38BDF8"
+                    stroke="#6366F1"
                     strokeWidth={Math.max(2, toolOptions.strokeWidth)}
                   />
                 )}
@@ -616,12 +715,11 @@ export function ViewportCanvas({
                   <path
                     d={penPoints.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ")}
                     fill="none"
-                    stroke="#38BDF8"
+                    stroke="#6366F1"
                     strokeWidth={Math.max(2, toolOptions.strokeWidth)}
                   />
                 )}
 
-                {/* Selection Bounding Box & Interactive Scale/Rotate Handles */}
                 {selBBox && (
                   <g className="pointer-events-auto">
                     <rect
@@ -630,25 +728,24 @@ export function ViewportCanvas({
                       width={selBBox.w}
                       height={selBBox.h}
                       fill="none"
-                      stroke="#38BDF8"
+                      stroke="#6366F1"
                       strokeWidth={Math.max(1.2, vb.w / 340)}
                       strokeDasharray="4 3"
                     />
-                    {/* Rotate Handle Top */}
                     <line
                       x1={selBBox.x + selBBox.w / 2}
                       y1={selBBox.y}
                       x2={selBBox.x + selBBox.w / 2}
                       y2={selBBox.y - vb.h * 0.045}
-                      stroke="#38BDF8"
+                      stroke="#6366F1"
                       strokeWidth={1.2}
                     />
                     <circle
                       cx={selBBox.x + selBBox.w / 2}
                       cy={selBBox.y - vb.h * 0.045}
                       r={Math.max(5, vb.w / 95)}
-                      fill="#111214"
-                      stroke="#38BDF8"
+                      fill="var(--md-surface-lowest)"
+                      stroke="#6366F1"
                       strokeWidth={1.5}
                       className="cursor-grab"
                       onPointerDown={(e) => {
@@ -661,18 +758,17 @@ export function ViewportCanvas({
                           clientY: e.clientY,
                           svgX: pt.x,
                           svgY: pt.y,
-                          initialSvgSnapshot: safeSvg,
+                          initialSvgSnapshot: ensureElementIds(safeSvg),
                         };
                       }}
                     />
-                    {/* Bottom-Right Uniform Scale Handle */}
                     <rect
                       x={selBBox.x + selBBox.w - Math.max(4, vb.w / 100)}
                       y={selBBox.y + selBBox.h - Math.max(4, vb.w / 100)}
                       width={Math.max(8, vb.w / 50)}
                       height={Math.max(8, vb.w / 50)}
-                      fill="#FAFAFA"
-                      stroke="#38BDF8"
+                      fill="#FFFFFF"
+                      stroke="#6366F1"
                       strokeWidth={1.4}
                       className="cursor-nwse-resize"
                       onPointerDown={(e) => {
@@ -685,7 +781,7 @@ export function ViewportCanvas({
                           clientY: e.clientY,
                           svgX: pt.x,
                           svgY: pt.y,
-                          initialSvgSnapshot: safeSvg,
+                          initialSvgSnapshot: ensureElementIds(safeSvg),
                         };
                       }}
                     />
@@ -694,7 +790,6 @@ export function ViewportCanvas({
               </svg>
             )}
 
-            {/* Source Raster Layer */}
             {effectiveMode === "source" && project.sourceImageUrl && (
               <img
                 src={project.sourceImageUrl}
@@ -704,7 +799,6 @@ export function ViewportCanvas({
               />
             )}
 
-            {/* Split Wipe Raster Overlay */}
             {effectiveMode === "split" && project.sourceImageUrl && (
               <div
                 className="absolute inset-0 overflow-hidden pointer-events-none"
@@ -721,9 +815,9 @@ export function ViewportCanvas({
           </div>
         </div>
 
-        {/* Inline SVG Text Entry Prompt */}
+        {/* Inline SVG Text Entry */}
         {textDraft && (
-          <div className="absolute top-12 left-1/2 -translate-x-1/2 z-40 bg-[#18181B] border border-white/20 rounded-md p-2 flex items-center gap-2 shadow-xl">
+          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-40 bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] rounded-2xl p-2 flex items-center gap-2 shadow-xl">
             <input
               type="text"
               autoFocus
@@ -734,12 +828,12 @@ export function ViewportCanvas({
                 if (e.key === "Escape") setTextDraft(null);
               }}
               placeholder="Enter SVG text..."
-              className="bg-[#09090B] border border-white/[0.1] rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none w-48"
+              className="bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--md-on-surface)] focus:outline-none w-48"
             />
             <button
               type="button"
               onClick={commitTextNode}
-              className="px-2.5 py-1 rounded bg-zinc-100 text-zinc-950 text-xs font-semibold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold cursor-pointer"
             >
               Add
             </button>
@@ -751,22 +845,22 @@ export function ViewportCanvas({
           <div
             style={{ left: contextMenu.x, top: contextMenu.y }}
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute z-50 w-48 bg-[#18181B] border border-white/[0.12] rounded-lg shadow-2xl py-1 text-xs"
+            className="absolute z-50 w-52 bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] rounded-2xl shadow-xl py-1.5 text-xs"
           >
             <ContextBtn label="Cut" shortcut="Ctrl+X" disabled={!selectedElementIds.length} onClick={() => { setContextMenu(null); onCut(); }} />
             <ContextBtn label="Copy" shortcut="Ctrl+C" disabled={!selectedElementIds.length} onClick={() => { setContextMenu(null); onCopy(); }} />
             <ContextBtn label="Paste" shortcut="Ctrl+V" onClick={() => { setContextMenu(null); onPaste(); }} />
             <ContextBtn label="Duplicate" shortcut="Ctrl+D" disabled={!selectedElementIds.length} onClick={() => { setContextMenu(null); onDuplicate(); }} />
-            <div className="my-1 border-t border-white/[0.06]" />
+            <div className="my-1 border-t border-[var(--md-outline-variant)]" />
             <ContextBtn label="Bring Forward" disabled={!selectedElementIds.length} onClick={() => { setContextMenu(null); onMoveZ("forward"); }} />
             <ContextBtn label="Send Backward" disabled={!selectedElementIds.length} onClick={() => { setContextMenu(null); onMoveZ("backward"); }} />
             <ContextBtn label="Select Similar Color" disabled={!selectedElementIds.length} onClick={() => { setContextMenu(null); onSelectSimilarColor(); }} />
-            <div className="my-1 border-t border-white/[0.06]" />
+            <div className="my-1 border-t border-[var(--md-outline-variant)]" />
             <ContextBtn label="Delete" shortcut="Del" disabled={!selectedElementIds.length} onClick={() => { setContextMenu(null); onDelete(); }} />
           </div>
         )}
 
-        {/* Split Comparison Divider Handle */}
+        {/* Split Comparison Handle */}
         {effectiveMode === "split" && hasSource && (
           <div
             style={{ left: `${splitPercent}%` }}
@@ -774,47 +868,47 @@ export function ViewportCanvas({
               e.stopPropagation();
               setIsDraggingSplit(true);
             }}
-            className="absolute inset-y-0 w-px bg-zinc-200/60 cursor-ew-resize z-20 flex items-center justify-center"
+            className="absolute inset-y-0 w-0.5 bg-[var(--md-primary)] cursor-ew-resize z-20 flex items-center justify-center"
           >
-            <div className="w-6 h-8 rounded-md bg-[#18181B] border border-white/20 shadow-md flex items-center justify-center gap-0.5">
-              <span className="w-px h-3 bg-zinc-400" />
-              <span className="w-px h-3 bg-zinc-400" />
+            <div className="w-7 h-9 rounded-full bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] shadow-md flex items-center justify-center gap-0.5">
+              <span className="w-0.5 h-3.5 bg-[var(--md-primary)] rounded-full" />
+              <span className="w-0.5 h-3.5 bg-[var(--md-primary)] rounded-full" />
             </div>
           </div>
         )}
 
-        {/* Non-blocking Stage Progress Banner */}
+        {/* Stage Progress Pill */}
         {isProcessing && (
-          <div className="absolute top-6 left-1/2 -translate-x-1/2 z-30 bg-[#18181B]/95 border border-white/[0.12] rounded-md px-3.5 py-2 shadow-lg flex items-center gap-2.5">
-            <div className="w-3.5 h-3.5 rounded-full border-2 border-zinc-600 border-t-zinc-100 animate-spin shrink-0" />
-            <span className="text-xs font-medium text-zinc-200">
+          <div className="absolute top-16 lg:top-8 left-1/2 -translate-x-1/2 z-30 bg-[var(--md-surface-container)]/95 border border-[var(--md-outline-variant)] rounded-full px-4 py-2 shadow-lg flex items-center gap-2.5">
+            <div className="w-4 h-4 rounded-full border-2 border-[var(--md-outline-variant)] border-t-[var(--md-primary)] animate-spin shrink-0" />
+            <span className="text-xs font-medium text-[var(--md-on-surface)] whitespace-nowrap">
               {processingLabel || "Processing vector pipeline..."}
             </span>
           </div>
         )}
 
-        {/* Bottom Hairline Canvas Telemetry */}
-        <div className="absolute bottom-3 left-5 z-20 flex items-center gap-2 px-2.5 py-1 rounded bg-[#111214]/90 border border-white/[0.08] font-mono text-[11px] tabular-nums text-zinc-400 pointer-events-none">
+        {/* Unboxed M3 Bottom Canvas Metadata */}
+        <div className="absolute bottom-3 left-4 lg:left-7 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--md-surface-container)]/90 border border-[var(--md-outline-variant)] font-mono text-[11px] tabular-nums text-[var(--md-on-surface-variant)] pointer-events-none">
           <span>
             {Math.round(vb.w)}&times;{Math.round(vb.h)}
           </span>
-          <span className="text-zinc-600">&middot;</span>
+          <span>&middot;</span>
           <span>{project.layers.length || project.stats?.layerCount || 1} layers</span>
-          <span className="text-zinc-600">&middot;</span>
+          <span>&middot;</span>
           <span>{project.stats?.pathCount || 0} paths</span>
-          <span className="text-zinc-600">&middot;</span>
+          <span>&middot;</span>
           <span>{kbLabel} KB</span>
           {selBBox && (
             <>
-              <span className="text-zinc-600">&middot;</span>
-              <span className="text-sky-400">
-                x:{Math.round(selBBox.x)} y:{Math.round(selBBox.y)} {Math.round(selBBox.w)}&times;{Math.round(selBBox.h)}
+              <span>&middot;</span>
+              <span className="text-[var(--md-primary)]">
+                {Math.round(selBBox.w)}&times;{Math.round(selBBox.h)}
               </span>
             </>
           )}
         </div>
 
-        {(pan.x !== 0 || pan.y !== 0) && (
+        {(pan.x !== 0 || pan.y !== 0 || zoom !== 1) && (
           <button
             type="button"
             onClick={(e) => {
@@ -822,9 +916,9 @@ export function ViewportCanvas({
               setPan({ x: 0, y: 0 });
               onChangeZoom(1);
             }}
-            className="absolute bottom-3 right-3 z-20 px-2.5 py-1 rounded bg-[#18181B] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-white cursor-pointer flex items-center gap-1"
+            className="absolute bottom-3 right-3 z-20 min-h-[36px] px-3 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-medium cursor-pointer flex items-center gap-1.5 shadow-xs"
           >
-            <RotateCw className="w-3 h-3" />
+            <RotateCw className="w-3.5 h-3.5" />
             <span>Recenter</span>
           </button>
         )}
@@ -849,14 +943,18 @@ function ContextBtn({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`w-full px-3 py-1.5 text-left flex items-center justify-between ${
+      className={`w-full px-3.5 py-2 text-left flex items-center justify-between ${
         disabled
-          ? "text-zinc-600 cursor-not-allowed"
-          : "text-zinc-200 hover:bg-white/[0.08] hover:text-white cursor-pointer"
+          ? "text-[var(--md-outline)] opacity-50 cursor-not-allowed"
+          : "text-[var(--md-on-surface)] hover:bg-[var(--md-surface-high)] cursor-pointer"
       }`}
     >
       <span>{label}</span>
-      {shortcut && <span className="font-mono text-[10px] text-zinc-500">{shortcut}</span>}
+      {shortcut && (
+        <span className="font-mono text-[10px] text-[var(--md-on-surface-variant)]">
+          {shortcut}
+        </span>
+      )}
     </button>
   );
 }

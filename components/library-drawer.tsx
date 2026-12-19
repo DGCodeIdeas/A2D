@@ -87,7 +87,6 @@ export function LibraryDrawer({
 
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  // Merge cloud & local cleanly (cloud precedence when same ID exists)
   const combinedSaved = useMemo(() => {
     const map = new Map<string, StudioProject>();
     for (const lp of localProjects) map.set(lp.id, lp);
@@ -159,21 +158,42 @@ export function LibraryDrawer({
     );
   };
 
+  const scopeItems = [
+    { id: "all" as const, label: "All", count: combinedSaved.length, Icon: Folder },
+    {
+      id: "starred" as const,
+      label: "Starred",
+      count: combinedSaved.filter((p) => p.starred).length,
+      Icon: Star,
+    },
+    { id: "cloud" as const, label: "Cloud", count: cloudProjects.length, Icon: Cloud },
+    { id: "local" as const, label: "Local", count: localProjects.length, Icon: HardDrive },
+    { id: "templates" as const, label: "Starters", count: STARTER_TEMPLATES.length, Icon: Sparkles },
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 sm:p-6">
-      <div className="w-full max-w-5xl h-[86vh] bg-[#111214] border border-white/[0.1] rounded-xl shadow-2xl flex flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-5"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-5xl h-[92vh] sm:h-[86vh] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] rounded-t-[28px] sm:rounded-[28px] shadow-2xl flex flex-col overflow-hidden"
+      >
+        <div className="sm:hidden w-10 h-1.5 rounded-full bg-[var(--md-outline)]/40 mx-auto mt-2.5 shrink-0" />
+
         {/* Modal Header */}
-        <div className="h-12 px-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <h2 className="font-display text-sm font-semibold text-zinc-100">
+        <div className="min-h-[56px] px-4 sm:px-5 border-b border-[var(--md-outline-variant)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--md-on-surface)] truncate">
               Project Hub &amp; Asset Packs
             </h2>
-            <span className="font-mono text-[11px] tabular-nums text-zinc-500">
+            <span className="hidden sm:inline font-mono text-xs tabular-nums text-[var(--md-on-surface-variant)]">
               {combinedSaved.length} saved &middot; {folders.length} packs
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <input
               ref={importInputRef}
               type="file"
@@ -193,40 +213,56 @@ export function LibraryDrawer({
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#18181B] border border-white/[0.1] text-xs text-zinc-200 hover:text-white cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-medium cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>Import Bundle</span>
+              <span className="hidden sm:inline">Import Bundle</span>
+              <span className="sm:hidden">Import</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="w-7 h-7 rounded-md inline-flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer"
+              aria-label="Close project hub"
+              className="min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-high)] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Two-Pane Browser Body */}
+        {/* Mobile Scope Horizontal Chip Scroller (< md) */}
+        <div className="md:hidden px-3 py-2 border-b border-[var(--md-outline-variant)] bg-[var(--md-surface-low)] flex items-center gap-1.5 overflow-x-auto shrink-0">
+          {scopeItems.map(({ id, label, count, Icon }) => {
+            const active = scopeTab === id && !selectedFolderId;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setScopeTab(id);
+                  setSelectedFolderId(null);
+                  setSelectedIds([]);
+                }}
+                className={`min-h-[36px] px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                  active
+                    ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]"
+                    : "bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)]"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+                <span className="font-mono text-[10px] tabular-nums opacity-75">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Body */}
         <div className="flex-1 flex overflow-hidden">
-          {/* Left Rail: Scopes & Folders */}
-          <div className="w-56 shrink-0 border-r border-white/[0.08] bg-[#0E0F12] flex flex-col overflow-y-auto p-3 space-y-4">
-            <div className="space-y-0.5">
-              {(
-                [
-                  { id: "all", label: "All Projects", count: combinedSaved.length, Icon: Folder },
-                  {
-                    id: "starred",
-                    label: "Starred",
-                    count: combinedSaved.filter((p) => p.starred).length,
-                    Icon: Star,
-                  },
-                  { id: "cloud", label: "Cloud Synced", count: cloudProjects.length, Icon: Cloud },
-                  { id: "local", label: "Local Drafts", count: localProjects.length, Icon: HardDrive },
-                  { id: "templates", label: "Starters", count: STARTER_TEMPLATES.length, Icon: Sparkles },
-                ] as const
-              ).map(({ id, label, count, Icon }) => {
+          {/* Desktop Left Rail: Scopes & Folders (>= md) */}
+          <div className="hidden md:flex w-56 shrink-0 border-r border-[var(--md-outline-variant)] bg-[var(--md-surface-low)] flex-col overflow-y-auto p-3 space-y-4">
+            <div className="space-y-1">
+              {scopeItems.map(({ id, label, count, Icon }) => {
                 const active = scopeTab === id && !selectedFolderId;
                 return (
                   <button
@@ -237,17 +273,17 @@ export function LibraryDrawer({
                       setSelectedFolderId(null);
                       setSelectedIds([]);
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-md text-xs flex items-center justify-between cursor-pointer transition-colors ${
+                    className={`w-full px-3 py-2 rounded-full text-xs flex items-center justify-between cursor-pointer transition-colors ${
                       active
-                        ? "bg-[#18181B] text-zinc-100 font-medium"
-                        : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                        ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold"
+                        : "text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-high)]"
                     }`}
                   >
                     <span className="inline-flex items-center gap-2">
-                      <Icon className="w-3.5 h-3.5" />
+                      <Icon className="w-4 h-4" />
                       <span>{label}</span>
                     </span>
-                    <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                    <span className="font-mono text-[11px] tabular-nums opacity-80">
                       {count}
                     </span>
                   </button>
@@ -255,57 +291,56 @@ export function LibraryDrawer({
               })}
             </div>
 
-            {/* Folders / Asset Packs */}
-            <div className="border-t border-white/[0.06] pt-3 space-y-2">
+            <div className="border-t border-[var(--md-outline-variant)] pt-3 space-y-2">
               <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-medium text-zinc-400">
+                <span className="text-[11px] font-medium text-[var(--md-on-surface-variant)]">
                   Folders / Packs
                 </span>
                 <button
                   type="button"
                   onClick={() => setAddingFolder((v) => !v)}
                   title="New folder"
-                  className="text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                  className="p-1 rounded-full text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-high)] cursor-pointer"
                 >
-                  <FolderPlus className="w-3.5 h-3.5" />
+                  <FolderPlus className="w-4 h-4" />
                 </button>
               </div>
 
               {addingFolder && (
-                <div className="flex gap-1">
-                  <input
-                    type="text"
-                    autoFocus
-                    value={newFolderName}
-                    onChange={(e) => setNewFolderName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && newFolderName.trim()) {
-                        onCreateFolder(newFolderName.trim());
-                        setNewFolderName("");
-                        setAddingFolder(false);
-                      }
-                      if (e.key === "Escape") setAddingFolder(false);
-                    }}
-                    placeholder="Pack name..."
-                    className="flex-1 bg-[#09090B] border border-white/[0.12] rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none"
-                  />
-                </div>
+                <input
+                  type="text"
+                  autoFocus
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && newFolderName.trim()) {
+                      onCreateFolder(newFolderName.trim());
+                      setNewFolderName("");
+                      setAddingFolder(false);
+                    }
+                    if (e.key === "Escape") setAddingFolder(false);
+                  }}
+                  placeholder="Pack name..."
+                  className="w-full bg-[var(--md-surface-lowest)] border border-[var(--md-primary)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--md-on-surface)] focus:outline-none"
+                />
               )}
 
               {folders.length === 0 ? (
-                <p className="text-[11px] text-zinc-600 px-1">No folders yet.</p>
+                <p className="text-[11px] text-[var(--md-on-surface-variant)] px-1">
+                  No folders yet.
+                </p>
               ) : (
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {folders.map((folder) => {
                     const count = combinedSaved.filter((p) => p.folderId === folder.id).length;
                     const active = selectedFolderId === folder.id;
                     return (
                       <div
                         key={folder.id}
-                        className={`group flex items-center justify-between px-2 py-1.5 rounded-md text-xs cursor-pointer ${
+                        className={`group flex items-center justify-between px-2.5 py-1.5 rounded-full text-xs cursor-pointer ${
                           active
-                            ? "bg-[#18181B] text-zinc-100 font-medium"
-                            : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                            ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-medium"
+                            : "text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-high)]"
                         }`}
                       >
                         <button
@@ -320,7 +355,7 @@ export function LibraryDrawer({
                           <span className="truncate">{folder.name}</span>
                         </button>
                         <div className="flex items-center gap-1 shrink-0">
-                          <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                          <span className="font-mono text-[10px] tabular-nums opacity-75">
                             {count}
                           </span>
                           <button
@@ -330,7 +365,7 @@ export function LibraryDrawer({
                               onDeleteFolder(folder.id);
                             }}
                             title="Delete folder"
-                            className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 hover:text-[var(--md-error)] cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -343,14 +378,14 @@ export function LibraryDrawer({
             </div>
 
             {!user && (
-              <div className="mt-auto rounded-md bg-[#09090B] border border-white/[0.08] p-2.5 space-y-2">
-                <p className="text-[11px] text-zinc-400 leading-snug">
+              <div className="mt-auto rounded-2xl bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] p-3 space-y-2.5">
+                <p className="text-[11px] text-[var(--md-on-surface-variant)] leading-relaxed">
                   Sign in with Google to sync folders, projects &amp; checkpoints across devices.
                 </p>
                 <button
                   type="button"
                   onClick={onSignIn}
-                  className="w-full py-1.5 rounded bg-zinc-100 text-zinc-950 text-xs font-semibold hover:bg-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-[38px] rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   <span>Sign In</span>
@@ -359,25 +394,24 @@ export function LibraryDrawer({
             )}
           </div>
 
-          {/* Right Stage: Search, Filters, Grid & Bulk Action Bar */}
-          <div className="flex-1 flex flex-col overflow-hidden bg-[#09090B]">
-            {/* Filter Toolbar */}
-            <div className="p-3 border-b border-white/[0.07] bg-[#111214]/50 flex flex-wrap items-center gap-2 shrink-0">
+          {/* Right Stage: Search, Filters & Project Grid */}
+          <div className="flex-1 flex flex-col overflow-hidden bg-[var(--md-surface)]">
+            <div className="p-3 border-b border-[var(--md-outline-variant)] bg-[var(--md-surface-low)] flex flex-wrap items-center gap-2 shrink-0">
               <div className="relative flex-1 min-w-[180px]">
-                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[var(--md-on-surface-variant)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search title, prompt, notes, or #tag..."
-                  className="w-full bg-[#09090B] border border-white/[0.1] rounded-md pl-8 pr-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-white/25"
+                  className="w-full min-h-[40px] bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] rounded-full pl-9 pr-3.5 py-1.5 text-xs text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/60 focus:outline-none focus:border-[var(--md-primary)]"
                 />
               </div>
 
               <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value as AssetType | "all")}
-                className="bg-[#09090B] border border-white/[0.1] rounded-md px-2 py-1.5 text-xs text-zinc-300"
+                className="min-h-[38px] bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] rounded-full px-3 py-1 text-xs text-[var(--md-on-surface)]"
               >
                 <option value="all">All Types</option>
                 <option value="vector">Vector &amp; SVG</option>
@@ -388,7 +422,7 @@ export function LibraryDrawer({
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as ProjectStatus | "all")}
-                className="bg-[#09090B] border border-white/[0.1] rounded-md px-2 py-1.5 text-xs text-zinc-300"
+                className="min-h-[38px] bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] rounded-full px-3 py-1 text-xs text-[var(--md-on-surface)]"
               >
                 <option value="all">All Statuses</option>
                 <option value="draft">Draft</option>
@@ -400,7 +434,7 @@ export function LibraryDrawer({
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortBy)}
-                className="bg-[#09090B] border border-white/[0.1] rounded-md px-2 py-1.5 text-xs text-zinc-300"
+                className="min-h-[38px] bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] rounded-full px-3 py-1 text-xs text-[var(--md-on-surface)]"
               >
                 <option value="updated">Sort: Updated</option>
                 <option value="title">Sort: Name A–Z</option>
@@ -408,16 +442,22 @@ export function LibraryDrawer({
               </select>
             </div>
 
-            {/* Project Grid */}
             <div className="flex-1 overflow-y-auto p-3.5">
               {scopeTab === "cloud" && loadingCloud ? (
-                <div className="py-16 text-center text-xs text-zinc-500">
-                  Loading cloud library...
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      className="h-24 rounded-2xl bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)] animate-pulse"
+                    />
+                  ))}
                 </div>
               ) : filteredList.length === 0 ? (
                 <div className="py-16 text-center space-y-2">
-                  <p className="text-xs text-zinc-400">No matching projects found.</p>
-                  <p className="text-[11px] text-zinc-600">
+                  <p className="text-sm font-medium text-[var(--md-on-surface)]">
+                    No matching projects found
+                  </p>
+                  <p className="text-xs text-[var(--md-on-surface-variant)]">
                     Try clearing filters or save your active canvas with Ctrl+S.
                   </p>
                 </div>
@@ -426,25 +466,25 @@ export function LibraryDrawer({
                   {filteredList.map((item) => {
                     const isChecked = selectedIds.includes(item.id);
                     const folderName = folders.find((f) => f.id === item.folderId)?.name;
-                    const isTemplate = scopeTab === "templates" || item.storageSource === "template";
+                    const isTemplate =
+                      scopeTab === "templates" || item.storageSource === "template";
                     return (
                       <div
                         key={item.id}
-                        className={`group rounded-lg bg-[#111214] border p-2.5 flex items-center gap-3 transition-colors ${
+                        className={`group rounded-2xl bg-[var(--md-surface-low)] border p-3 flex items-center gap-3 transition-colors ${
                           isChecked
-                            ? "border-sky-400/60"
-                            : "border-white/[0.07] hover:border-white/[0.18]"
+                            ? "border-[var(--md-primary)]"
+                            : "border-[var(--md-outline-variant)] hover:border-[var(--md-outline)]"
                         }`}
                       >
                         {!isTemplate && (
                           <button
                             type="button"
                             onClick={() => toggleSelected(item.id)}
-                            className="text-zinc-500 hover:text-zinc-200 shrink-0 cursor-pointer"
-                            title="Select for batch action"
+                            className="min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] shrink-0 cursor-pointer"
                           >
                             {isChecked ? (
-                              <CheckSquare className="w-4 h-4 text-sky-400" />
+                              <CheckSquare className="w-4 h-4 text-[var(--md-primary)]" />
                             ) : (
                               <Square className="w-4 h-4" />
                             )}
@@ -456,7 +496,7 @@ export function LibraryDrawer({
                             onSelectProject(item);
                             onClose();
                           }}
-                          className="w-16 h-16 rounded bg-[#09090B] border border-white/[0.06] shrink-0 overflow-hidden flex items-center justify-center p-1 cursor-pointer [&_svg]:w-full [&_svg]:h-full"
+                          className="w-16 h-16 rounded-xl canvas-checkerboard border border-[var(--md-outline-variant)] shrink-0 overflow-hidden flex items-center justify-center p-1 cursor-pointer [&_svg]:w-full [&_svg]:h-full"
                         >
                           {item.thumbnailDataUrl ? (
                             <img
@@ -480,27 +520,28 @@ export function LibraryDrawer({
                           className="flex-1 min-w-0 cursor-pointer"
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-xs font-medium text-zinc-100 truncate">
+                            <span className="text-xs font-semibold text-[var(--md-on-surface)] truncate">
                               {item.title}
                             </span>
                             {item.storageSource === "cloud" ? (
-                              <Cloud className="w-3 h-3 text-sky-400 shrink-0" />
+                              <Cloud className="w-3.5 h-3.5 text-[var(--md-primary)] shrink-0" />
                             ) : item.storageSource === "local" ? (
-                              <HardDrive className="w-3 h-3 text-zinc-500 shrink-0" />
+                              <HardDrive className="w-3.5 h-3.5 text-[var(--md-on-surface-variant)] shrink-0" />
                             ) : null}
                           </div>
 
-                          <div className="text-[11px] text-zinc-500 truncate mt-0.5">
+                          <div className="text-[11px] text-[var(--md-on-surface-variant)] truncate mt-0.5">
                             {item.prompt || item.pipeline}
                           </div>
 
-                          {/* Zero-pill typographic metadata line */}
-                          <div className="font-mono text-[10px] tabular-nums text-zinc-500 mt-1 flex items-center gap-1.5 truncate">
-                            <span className="capitalize text-zinc-400">
+                          <div className="font-mono text-[10px] tabular-nums text-[var(--md-on-surface-variant)] mt-1 flex items-center gap-1.5 truncate">
+                            <span className="capitalize text-[var(--md-on-surface)]">
                               {item.status || "draft"}
                             </span>
                             <span>&middot;</span>
-                            <span>{item.stats?.layerCount || 1}L / {item.stats?.pathCount || 0}P</span>
+                            <span>
+                              {item.stats?.layerCount || 1}L / {item.stats?.pathCount || 0}P
+                            </span>
                             {folderName && (
                               <>
                                 <span>&middot;</span>
@@ -510,50 +551,51 @@ export function LibraryDrawer({
                           </div>
                         </div>
 
-                        {/* Card Actions */}
-                        <div className="flex flex-col items-end gap-1 shrink-0">
-                          <div className="flex items-center gap-0.5">
-                            {!isTemplate && (
-                              <button
-                                type="button"
-                                onClick={() => onToggleStar(item)}
-                                title="Star project"
-                                className={`p-1 rounded hover:bg-white/[0.06] cursor-pointer ${
-                                  item.starred ? "text-amber-400" : "text-zinc-600 hover:text-zinc-300"
-                                }`}
-                              >
-                                <Star className={`w-3.5 h-3.5 ${item.starred ? "fill-amber-400" : ""}`} />
-                              </button>
-                            )}
-                            {!isTemplate && item.storageSource === "local" && user && (
-                              <button
-                                type="button"
-                                onClick={() => onSyncLocalToCloud(item)}
-                                title="Push local draft to Cloud"
-                                className="p-1 rounded text-zinc-500 hover:text-sky-400 hover:bg-white/[0.06] cursor-pointer"
-                              >
-                                <CloudUpload className="w-3.5 h-3.5" />
-                              </button>
-                            )}
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {!isTemplate && (
                             <button
                               type="button"
-                              onClick={() => onDuplicateProject(item)}
-                              title="Duplicate copy"
-                              className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] cursor-pointer"
+                              onClick={() => onToggleStar(item)}
+                              title="Star project"
+                              className={`p-2 rounded-full hover:bg-[var(--md-surface-high)] cursor-pointer ${
+                                item.starred
+                                  ? "text-amber-500"
+                                  : "text-[var(--md-on-surface-variant)]"
+                              }`}
                             >
-                              <Copy className="w-3.5 h-3.5" />
+                              <Star
+                                className={`w-4 h-4 ${item.starred ? "fill-amber-400" : ""}`}
+                              />
                             </button>
-                            {!isTemplate && (
-                              <button
-                                type="button"
-                                onClick={() => onDeleteProjects([item])}
-                                title="Delete"
-                                className="p-1 rounded text-zinc-600 hover:text-red-400 hover:bg-white/[0.06] cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
+                          )}
+                          {!isTemplate && item.storageSource === "local" && user && (
+                            <button
+                              type="button"
+                              onClick={() => onSyncLocalToCloud(item)}
+                              title="Push local draft to Cloud"
+                              className="p-2 rounded-full text-[var(--md-on-surface-variant)] hover:text-[var(--md-primary)] hover:bg-[var(--md-surface-high)] cursor-pointer"
+                            >
+                              <CloudUpload className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onDuplicateProject(item)}
+                            title="Duplicate copy"
+                            className="p-2 rounded-full text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] hover:bg-[var(--md-surface-high)] cursor-pointer"
+                          >
+                            <Copy className="w-4 h-4" />
+                          </button>
+                          {!isTemplate && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteProjects([item])}
+                              title="Delete"
+                              className="p-2 rounded-full text-[var(--md-on-surface-variant)] hover:text-[var(--md-error)] hover:bg-[var(--md-surface-high)] cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -562,10 +604,9 @@ export function LibraryDrawer({
               )}
             </div>
 
-            {/* Bulk Multi-Select Bar */}
             {selectedProjects.length > 0 && (
-              <div className="h-12 px-4 border-t border-white/[0.1] bg-[#18181B] flex items-center justify-between gap-3 shrink-0">
-                <span className="text-xs font-medium text-zinc-200">
+              <div className="min-h-[52px] px-4 py-2 border-t border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] flex items-center justify-between gap-2 flex-wrap shrink-0">
+                <span className="text-xs font-semibold text-[var(--md-on-surface)]">
                   {selectedProjects.length} selected
                 </span>
 
@@ -579,7 +620,7 @@ export function LibraryDrawer({
                       setSelectedIds([]);
                       e.target.value = "";
                     }}
-                    className="bg-[#09090B] border border-white/[0.12] rounded px-2 py-1 text-xs text-zinc-200"
+                    className="min-h-[34px] bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] rounded-full px-3 text-xs text-[var(--md-on-surface)]"
                   >
                     <option value="">Move to Folder...</option>
                     <option value="__none__">Unfiled</option>
@@ -598,7 +639,7 @@ export function LibraryDrawer({
                       setSelectedIds([]);
                       e.target.value = "";
                     }}
-                    className="bg-[#09090B] border border-white/[0.12] rounded px-2 py-1 text-xs text-zinc-200"
+                    className="min-h-[34px] bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] rounded-full px-3 text-xs text-[var(--md-on-surface)]"
                   >
                     <option value="">Set Status...</option>
                     <option value="draft">Draft</option>
@@ -613,7 +654,7 @@ export function LibraryDrawer({
                       onBulkExportBundle(selectedProjects);
                       setSelectedIds([]);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#09090B] border border-white/[0.12] text-xs text-zinc-200 hover:text-white cursor-pointer"
+                    className="min-h-[34px] inline-flex items-center gap-1.5 px-3 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-medium cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export Pack</span>
@@ -625,7 +666,7 @@ export function LibraryDrawer({
                       onDeleteProjects(selectedProjects);
                       setSelectedIds([]);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-950/90 border border-red-800/70 text-xs text-red-200 hover:bg-red-900 cursor-pointer"
+                    className="min-h-[34px] inline-flex items-center gap-1.5 px-3 rounded-full bg-[var(--md-error-container)] text-[var(--md-on-error-container)] text-xs font-medium cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete</span>
@@ -634,7 +675,7 @@ export function LibraryDrawer({
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
-                    className="text-xs text-zinc-400 hover:text-white px-2 cursor-pointer"
+                    className="text-xs text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] px-2 cursor-pointer"
                   >
                     Clear
                   </button>

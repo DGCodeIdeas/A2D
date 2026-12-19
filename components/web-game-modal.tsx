@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { X, Download, Copy, Check } from "lucide-react";
+import { DesktopOnlyGate } from "@/components/desktop-only-gate";
 import { toPlainWebSvg } from "@/lib/svg-sanitizer";
 import { downloadFile, slugifyFilename } from "@/lib/export-utils";
 import { generateStandAloneHtmlGame } from "@/lib/web-framework-generators";
@@ -73,10 +74,10 @@ export function WebGameModal({ isOpen, project, onClose }: WebGameModalProps) {
       const moving = dx !== 0 || dy !== 0;
       const bob = moving ? Math.sin(now * 0.018) * 4 : Math.sin(now * 0.004) * 1.5;
 
-      ctx.fillStyle = "#09090B";
+      ctx.fillStyle = "#0F111A";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      ctx.strokeStyle = "rgba(255,255,255,0.04)";
+      ctx.strokeStyle = "rgba(165,180,252,0.08)";
       ctx.lineWidth = 1;
       for (let x = 0; x < canvas.width; x += 32) {
         ctx.beginPath();
@@ -128,95 +129,114 @@ export function WebGameModal({ isOpen, project, onClose }: WebGameModalProps) {
   const htmlBundle = generateStandAloneHtmlGame(project);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-3xl bg-[#111214] border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden flex flex-col">
-        <div className="h-12 px-4 border-b border-white/[0.08] flex items-center justify-between">
+    <div
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-3xl bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] rounded-[28px] shadow-2xl overflow-hidden flex flex-col"
+      >
+        <div className="min-h-[56px] px-5 border-b border-[var(--md-outline-variant)] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <h3 className="font-display text-sm font-semibold text-zinc-100">
+            <h3 className="font-display text-sm font-semibold text-[var(--md-on-surface)]">
               2D Sprite Sandbox
             </h3>
-            <span className="text-xs text-zinc-500">
+            <span className="hidden lg:inline text-xs text-[var(--md-on-surface-variant)]">
               WASD / Arrow keys to test movement &amp; flip
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-md inline-flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer"
+            aria-label="Close sandbox"
+            className="min-w-[40px] min-h-[40px] rounded-full inline-flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-4 bg-[#09090B] flex items-center justify-center">
-          <canvas
-            ref={canvasRef}
-            width={640}
-            height={360}
-            className="w-full max-w-[640px] aspect-video rounded-lg border border-white/[0.08]"
+        {/* Mobile/Tablet Explicit Gate (< lg) */}
+        <div className="lg:hidden">
+          <DesktopOnlyGate
+            featureName="2D Keyboard Sandbox (WASD)"
+            description="Interactive keyboard playtesting requires a physical keyboard on a desktop viewport (1024px+). Mobile devices are not supported for sandbox testing yet."
+            onSwitchToCanvas={onClose}
           />
         </div>
 
-        <div className="px-4 py-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-zinc-400">Size</span>
-              <input
-                type="range"
-                min={48}
-                max={220}
-                value={spriteScale}
-                onChange={(e) => setSpriteScale(Number(e.target.value))}
-                className="w-28 graphite-slider"
-              />
-              <span className="font-mono text-xs tabular-nums text-zinc-300 w-10">
-                {spriteScale}px
-              </span>
-            </div>
-
-            <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={pixelCrisp}
-                onChange={(e) => setPixelCrisp(e.target.checked)}
-                className="accent-zinc-100 w-3.5 h-3.5 cursor-pointer"
-              />
-              <span>Nearest-Neighbor</span>
-            </label>
+        {/* Desktop Interactive Sandbox (>= lg) */}
+        <div className="hidden lg:block">
+          <div className="p-5 bg-[var(--md-surface-lowest)] flex items-center justify-center">
+            <canvas
+              ref={canvasRef}
+              width={640}
+              height={360}
+              className="w-full max-w-[640px] aspect-video rounded-2xl border border-[var(--md-outline-variant)]"
+            />
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(htmlBundle).catch(() => {});
-                setCopiedHtml(true);
-                setTimeout(() => setCopiedHtml(false), 1800);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#18181B] border border-white/[0.09] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer"
-            >
-              {copiedHtml ? (
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-              ) : (
-                <Copy className="w-3.5 h-3.5" />
-              )}
-              <span>{copiedHtml ? "Copied HTML" : "Copy HTML"}</span>
-            </button>
+          <div className="px-5 py-3.5 border-t border-[var(--md-outline-variant)] flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs text-[var(--md-on-surface-variant)]">Size</span>
+                <input
+                  type="range"
+                  min={48}
+                  max={220}
+                  value={spriteScale}
+                  onChange={(e) => setSpriteScale(Number(e.target.value))}
+                  className="w-28 m3-slider"
+                />
+                <span className="font-mono text-xs tabular-nums text-[var(--md-on-surface)] w-11">
+                  {spriteScale}px
+                </span>
+              </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                downloadFile(
-                  htmlBundle,
-                  `${slugifyFilename(project.title)}-sandbox.html`,
-                  "text/html;charset=utf-8"
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-100 text-zinc-950 text-xs font-semibold hover:bg-zinc-200 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export Playable HTML</span>
-            </button>
+              <label className="flex items-center gap-2 text-xs text-[var(--md-on-surface)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pixelCrisp}
+                  onChange={(e) => setPixelCrisp(e.target.checked)}
+                  className="accent-[var(--md-primary)] w-4 h-4 cursor-pointer"
+                />
+                <span>Nearest-Neighbor</span>
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(htmlBundle).catch(() => {});
+                  setCopiedHtml(true);
+                  setTimeout(() => setCopiedHtml(false), 1800);
+                }}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-medium cursor-pointer"
+              >
+                {copiedHtml ? (
+                  <Check className="w-3.5 h-3.5 text-[var(--md-tertiary)]" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>{copiedHtml ? "Copied HTML" : "Copy HTML"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  downloadFile(
+                    htmlBundle,
+                    `${slugifyFilename(project.title)}-sandbox.html`,
+                    "text/html;charset=utf-8"
+                  )
+                }
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Playable HTML</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

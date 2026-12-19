@@ -310,7 +310,7 @@ export async function POST(req: NextRequest) {
         transparentBg,
         extraHeaders: {
           "HTTP-Referer": process.env.APP_URL || "http://localhost:3000",
-          "X-Title": "Graphite Vector Studio",
+          "X-Title": "Aether2D Studio",
         },
       });
     } else if (modelId === "custom-openai-compatible") {

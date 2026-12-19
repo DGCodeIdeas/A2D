@@ -94,10 +94,15 @@ export function GeneratorSidebar({
   const [inputTab, setInputTab] = useState<"prompt" | "upload">("prompt");
   const [traceSectionOpen, setTraceSectionOpen] = useState(true);
   const [advancedPromptOpen, setAdvancedPromptOpen] = useState(false);
-  const [uploadPreview, setUploadPreview] = useState<{ dataUrl: string; mime: string; name: string } | null>(null);
+  const [uploadPreview, setUploadPreview] = useState<{
+    dataUrl: string;
+    mime: string;
+    name: string;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const selectedProvider = providers.find((p) => p.id === selectedModelId) || providers[0];
+  const selectedProvider =
+    providers.find((p) => p.id === selectedModelId) || providers[0];
   const looksLikeSpriteSheet =
     /\b(sprite\s*sheet|sprite\s*atlas|columns?\s*[×x]\s*rows?|row\s*1|idle.*walk|frames?)\b/i.test(
       prompt
@@ -129,22 +134,25 @@ export function GeneratorSidebar({
     reader.readAsDataURL(file);
   };
 
-  const updateTrace = <K extends keyof TraceSettings>(key: K, val: TraceSettings[K]) => {
+  const updateTrace = <K extends keyof TraceSettings>(
+    key: K,
+    val: TraceSettings[K]
+  ) => {
     onChangeTraceSettings({ ...traceSettings, [key]: val });
   };
 
   return (
-    <aside className="w-full lg:w-[290px] xl:w-[316px] shrink-0 h-full bg-[#111214] border-r border-white/[0.08] flex flex-col overflow-hidden">
-      {/* Top Mode Switch: AI Prompt vs Import SVG/Image */}
-      <div className="p-3 border-b border-white/[0.06]">
-        <div className="grid grid-cols-2 bg-[#09090B] border border-white/[0.08] rounded-md p-0.5">
+    <aside className="w-full lg:w-[304px] xl:w-[328px] shrink-0 h-full bg-[var(--md-surface-low)] border-r border-[var(--md-outline-variant)] flex flex-col overflow-hidden">
+      {/* M3 Segmented Mode Switch */}
+      <div className="p-3 border-b border-[var(--md-outline-variant)]">
+        <div className="grid grid-cols-2 bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] rounded-full p-1 gap-1">
           <button
             type="button"
             onClick={() => setInputTab("prompt")}
-            className={`py-1.5 text-xs font-medium rounded-[4px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`min-h-[38px] lg:min-h-[32px] text-xs font-medium rounded-full flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               inputTab === "prompt"
-                ? "bg-[#18181B] text-zinc-100"
-                : "text-zinc-400 hover:text-zinc-200"
+                ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]"
+                : "text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -153,10 +161,10 @@ export function GeneratorSidebar({
           <button
             type="button"
             onClick={() => setInputTab("upload")}
-            className={`py-1.5 text-xs font-medium rounded-[4px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`min-h-[38px] lg:min-h-[32px] text-xs font-medium rounded-full flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               inputTab === "upload"
-                ? "bg-[#18181B] text-zinc-100"
-                : "text-zinc-400 hover:text-zinc-200"
+                ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]"
+                : "text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
@@ -166,22 +174,22 @@ export function GeneratorSidebar({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
         {inputTab === "prompt" ? (
           <>
-            {/* Dual Focus Mode */}
+            {/* Studio Target M3 Filter Chips */}
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-zinc-400">
+              <label className="block text-[11px] font-medium text-[var(--md-on-surface-variant)]">
                 Studio Target
               </label>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => onChangeFocusMode("vector")}
-                  className={`py-1.5 px-2 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[40px] lg:min-h-[34px] px-3 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                     focusMode === "vector"
-                      ? "bg-[#18181B] border-white/20 text-zinc-100"
-                      : "bg-transparent border-white/[0.06] text-zinc-400 hover:text-zinc-200"
+                      ? "bg-[var(--md-secondary-container)] border-[var(--md-primary)]/40 text-[var(--md-on-secondary-container)]"
+                      : "bg-[var(--md-surface-lowest)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
                   }`}
                 >
                   Vector &amp; SVG
@@ -189,10 +197,10 @@ export function GeneratorSidebar({
                 <button
                   type="button"
                   onClick={() => onChangeFocusMode("game-asset")}
-                  className={`py-1.5 px-2 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[40px] lg:min-h-[34px] px-3 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                     focusMode === "game-asset"
-                      ? "bg-[#18181B] border-white/20 text-zinc-100"
-                      : "bg-transparent border-white/[0.06] text-zinc-400 hover:text-zinc-200"
+                      ? "bg-[var(--md-secondary-container)] border-[var(--md-primary)]/40 text-[var(--md-on-secondary-container)]"
+                      : "bg-[var(--md-surface-lowest)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
                   }`}
                 >
                   2D Game Asset
@@ -200,17 +208,17 @@ export function GeneratorSidebar({
               </div>
             </div>
 
-            {/* Pure Prompt Input */}
+            {/* Prompt M3 TextField */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-zinc-400">
+                <label className="text-[11px] font-medium text-[var(--md-on-surface-variant)]">
                   Prompt (Unmodified by Default)
                 </label>
                 <button
                   type="button"
                   disabled={!prompt.trim() || isEnhancing}
                   onClick={onEnhancePrompt}
-                  className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-100 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium text-[var(--md-primary)] hover:bg-[var(--md-primary-container)]/50 disabled:opacity-40 cursor-pointer"
                 >
                   <Wand2 className="w-3 h-3" />
                   <span>{isEnhancing ? "Refining..." : "Refine"}</span>
@@ -221,23 +229,23 @@ export function GeneratorSidebar({
                 onChange={(e) => onChangePrompt(e.target.value)}
                 rows={4}
                 placeholder="Describe any illustration, icon, character, or paste a sprite sheet spec..."
-                className="w-full rounded-md bg-[#09090B] border border-white/[0.09] focus:border-white/25 px-2.5 py-2 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:outline-none resize-y"
+                className="w-full rounded-xl bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] focus:border-[var(--md-primary)] px-3 py-2.5 text-xs leading-relaxed text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/60 focus:outline-none resize-y"
               />
               {looksLikeSpriteSheet && (
                 <button
                   type="button"
                   onClick={onOpenAtlasWithPrompt}
-                  className="w-full py-1.5 px-2.5 rounded-md bg-[#18181B] border border-sky-500/35 text-[11px] font-medium text-sky-300 hover:text-white hover:border-sky-400 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
                 >
-                  <Grid2x2 className="w-3.5 h-3.5" />
+                  <Grid2x2 className="w-4 h-4" />
                   <span>Parse &amp; Build in Sprite Atlas Studio</span>
                 </button>
               )}
             </div>
 
-            {/* Dedicated Avoid / Negative Prompt */}
+            {/* Avoid / Negative Prompt */}
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-zinc-400">
+              <label className="block text-[11px] font-medium text-[var(--md-on-surface-variant)]">
                 Avoid / Negative Prompt
               </label>
               <textarea
@@ -245,33 +253,28 @@ export function GeneratorSidebar({
                 onChange={(e) => onChangeNegativePrompt(e.target.value)}
                 rows={2}
                 placeholder="Exclude unwanted traits, grid lines, watermarks, cropped limbs..."
-                className="w-full rounded-md bg-[#09090B] border border-white/[0.08] focus:border-white/25 px-2.5 py-1.5 text-[11px] leading-relaxed text-zinc-200 placeholder:text-zinc-600 focus:outline-none resize-y"
+                className="w-full rounded-xl bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] focus:border-[var(--md-primary)] px-3 py-2 text-xs leading-relaxed text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/60 focus:outline-none resize-y"
               />
             </div>
 
             {/* AI Engine Selector */}
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-zinc-400">
+              <label className="block text-[11px] font-medium text-[var(--md-on-surface-variant)]">
                 AI Engine &amp; Pipeline
               </label>
               <select
                 value={selectedModelId}
                 onChange={(e) => onSelectModelId(e.target.value)}
-                className="w-full rounded-md bg-[#09090B] border border-white/[0.09] focus:border-white/25 px-2.5 py-2 text-xs text-zinc-100 focus:outline-none"
+                className="w-full min-h-[42px] lg:min-h-[38px] rounded-xl bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] focus:border-[var(--md-primary)] px-3 py-2 text-xs text-[var(--md-on-surface)] focus:outline-none"
               >
                 {providers.map((p) => (
-                  <option
-                    key={p.id}
-                    value={p.id}
-                    disabled={!p.available}
-                    className="bg-[#18181B] text-zinc-100"
-                  >
+                  <option key={p.id} value={p.id} disabled={!p.available}>
                     {p.name} — {p.available ? p.provider : `Unavailable (${p.provider})`}
                   </option>
                 ))}
               </select>
               {selectedProvider && (
-                <p className="text-[11px] leading-snug text-zinc-500">
+                <p className="text-[11px] leading-snug text-[var(--md-on-surface-variant)]">
                   {selectedProvider.available
                     ? selectedProvider.shortDesc
                     : selectedProvider.unavailableReason}
@@ -279,22 +282,22 @@ export function GeneratorSidebar({
               )}
             </div>
 
-            {/* Aspect Ratio & Transparency */}
-            <div className="space-y-2">
+            {/* Aspect Ratio & M3 Switches */}
+            <div className="space-y-2.5">
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-medium text-zinc-400">
+                <label className="block text-[11px] font-medium text-[var(--md-on-surface-variant)]">
                   Aspect Ratio
                 </label>
-                <div className="grid grid-cols-5 gap-1">
+                <div className="grid grid-cols-5 gap-1.5">
                   {ASPECT_RATIOS.map((ar) => (
                     <button
                       key={ar}
                       type="button"
                       onClick={() => onChangeAspectRatio(ar)}
-                      className={`py-1 rounded text-[11px] font-mono tabular-nums border transition-colors cursor-pointer ${
+                      className={`min-h-[36px] lg:min-h-[30px] rounded-lg text-[11px] font-mono tabular-nums border transition-colors cursor-pointer ${
                         aspectRatio === ar
-                          ? "bg-[#18181B] border-white/25 text-zinc-100"
-                          : "border-white/[0.06] text-zinc-500 hover:text-zinc-300"
+                          ? "bg-[var(--md-primary-container)] border-[var(--md-primary)]/40 text-[var(--md-on-primary-container)] font-semibold"
+                          : "bg-[var(--md-surface-lowest)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
                       }`}
                     >
                       {ar}
@@ -303,41 +306,33 @@ export function GeneratorSidebar({
                 </div>
               </div>
 
-              <label className="flex items-center justify-between py-0.5 cursor-pointer">
-                <span className="text-xs text-zinc-300">Transparent Background</span>
-                <input
-                  type="checkbox"
-                  checked={transparentBg}
-                  onChange={(e) => onChangeTransparentBg(e.target.checked)}
-                  className="accent-zinc-100 w-3.5 h-3.5 cursor-pointer"
-                />
-              </label>
+              <M3SwitchRow
+                label="Transparent Background"
+                checked={transparentBg}
+                onChange={onChangeTransparentBg}
+              />
 
               {selectedProvider?.supportsDirectLayering && (
-                <label className="flex items-center justify-between py-0.5 cursor-pointer">
-                  <span className="text-xs text-zinc-300">Native SVG Layering</span>
-                  <input
-                    type="checkbox"
-                    checked={nativeSvgLayering}
-                    onChange={(e) => onChangeNativeSvgLayering(e.target.checked)}
-                    className="accent-zinc-100 w-3.5 h-3.5 cursor-pointer"
-                  />
-                </label>
+                <M3SwitchRow
+                  label="Native SVG Layering"
+                  checked={nativeSvgLayering}
+                  onChange={onChangeNativeSvgLayering}
+                />
               )}
             </div>
 
             {/* Optional Style Modifier */}
-            <div className="border-t border-white/[0.06] pt-2.5">
+            <div className="border-t border-[var(--md-outline-variant)] pt-3">
               <button
                 type="button"
                 onClick={() => setAdvancedPromptOpen((v) => !v)}
-                className="w-full flex items-center justify-between text-[11px] font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                className="w-full min-h-[36px] flex items-center justify-between text-xs font-medium text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] cursor-pointer"
               >
                 <span>Optional Style Modifier</span>
                 {advancedPromptOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-4 h-4" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-4 h-4" />
                 )}
               </button>
               {advancedPromptOpen && (
@@ -345,10 +340,10 @@ export function GeneratorSidebar({
                   <select
                     value={styleBias}
                     onChange={(e) => onChangeStyleBias(e.target.value)}
-                    className="w-full rounded-md bg-[#09090B] border border-white/[0.09] px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none"
+                    className="w-full min-h-[38px] rounded-xl bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] px-3 py-1.5 text-xs text-[var(--md-on-surface)] focus:outline-none"
                   >
                     {OPTIONAL_STYLES.map((s) => (
-                      <option key={s.id} value={s.id} className="bg-[#18181B]">
+                      <option key={s.id} value={s.id}>
                         {s.label}
                       </option>
                     ))}
@@ -380,29 +375,34 @@ export function GeneratorSidebar({
                   const file = e.dataTransfer.files?.[0];
                   if (file) handleFile(file);
                 }}
-                className="border border-dashed border-white/[0.15] hover:border-white/30 bg-[#09090B] rounded-lg p-6 text-center space-y-2 cursor-pointer transition-colors"
+                className="border-2 border-dashed border-[var(--md-outline-variant)] hover:border-[var(--md-primary)] bg-[var(--md-surface-lowest)] rounded-2xl p-6 text-center space-y-2.5 cursor-pointer transition-colors"
               >
-                <Upload className="w-5 h-5 text-zinc-400 mx-auto" />
-                <p className="text-xs font-medium text-zinc-200">
-                  Drop SVG, PNG, JPG, or WebP here
+                <div className="w-11 h-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center mx-auto">
+                  <Upload className="w-5 h-5" />
+                </div>
+                <p className="text-xs font-semibold text-[var(--md-on-surface)]">
+                  Drop SVG, PNG, JPG, or WebP
                 </p>
-                <p className="text-[11px] text-zinc-500">
-                  Opens existing .svg directly into layers, or traces rasters cleanly into Inkscape SVG
+                <p className="text-[11px] leading-relaxed text-[var(--md-on-surface-variant)]">
+                  Opens .svg files directly into layers, or vectorizes rasters cleanly via VTracer &amp; SVGO
                 </p>
               </div>
             ) : (
-              <div className="bg-[#09090B] border border-white/[0.09] rounded-lg p-2.5 space-y-2.5">
+              <div className="bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] rounded-2xl p-3 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-zinc-300 truncate">{uploadPreview.name}</span>
+                  <span className="text-xs font-medium text-[var(--md-on-surface)] truncate">
+                    {uploadPreview.name}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setUploadPreview(null)}
-                    className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                    aria-label="Remove file"
+                    className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-high)] cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
-                <div className="h-40 rounded bg-[#111214] overflow-hidden flex items-center justify-center">
+                <div className="h-44 rounded-xl canvas-checkerboard overflow-hidden flex items-center justify-center border border-[var(--md-outline-variant)]">
                   <img
                     src={uploadPreview.dataUrl}
                     alt="Upload preview"
@@ -412,8 +412,10 @@ export function GeneratorSidebar({
                 <button
                   type="button"
                   disabled={isGenerating}
-                  onClick={() => onUploadAndTrace(uploadPreview.dataUrl, uploadPreview.mime)}
-                  className="w-full py-2 rounded-md bg-zinc-100 text-zinc-950 text-xs font-semibold hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+                  onClick={() =>
+                    onUploadAndTrace(uploadPreview.dataUrl, uploadPreview.mime)
+                  }
+                  className="w-full min-h-[44px] rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
                 >
                   {isGenerating ? "Vectorizing..." : "Trace to Inkscape SVG"}
                 </button>
@@ -423,38 +425,38 @@ export function GeneratorSidebar({
         )}
 
         {/* Vectorization & Live Re-Trace Section */}
-        <div className="border-t border-white/[0.06] pt-3 space-y-3">
+        <div className="border-t border-[var(--md-outline-variant)] pt-3 space-y-3">
           <button
             type="button"
             onClick={() => setTraceSectionOpen((v) => !v)}
-            className="w-full flex items-center justify-between text-[11px] font-medium text-zinc-300 hover:text-white cursor-pointer"
+            className="w-full min-h-[36px] flex items-center justify-between text-xs font-medium text-[var(--md-on-surface)] cursor-pointer"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-400" />
-              Vector Trace &amp; SVGO Tuning
+            <span className="inline-flex items-center gap-2">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--md-primary)]" />
+              <span>Vector Trace &amp; SVGO Tuning</span>
             </span>
             {traceSectionOpen ? (
-              <ChevronDown className="w-3.5 h-3.5 text-zinc-500" />
+              <ChevronDown className="w-4 h-4 text-[var(--md-on-surface-variant)]" />
             ) : (
-              <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
+              <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)]" />
             )}
           </button>
 
           {traceSectionOpen && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-1">
+            <div className="space-y-3 rounded-2xl bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] p-3">
+              <div className="grid grid-cols-2 gap-1.5">
                 {(["stacked", "cutout"] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => updateTrace("mode", m)}
-                    className={`py-1 rounded text-[11px] font-medium border transition-colors cursor-pointer ${
+                    className={`min-h-[34px] rounded-xl text-[11px] font-medium border transition-colors cursor-pointer ${
                       traceSettings.mode === m
-                        ? "bg-[#18181B] border-white/25 text-zinc-100"
-                        : "border-white/[0.06] text-zinc-500 hover:text-zinc-300"
+                        ? "bg-[var(--md-primary-container)] border-[var(--md-primary)]/40 text-[var(--md-on-primary-container)]"
+                        : "bg-[var(--md-surface-lowest)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
                     }`}
                   >
-                    {m === "stacked" ? "Stacked (Seamless)" : "Cutout (By Color)"}
+                    {m === "stacked" ? "Stacked" : "Cutout"}
                   </button>
                 ))}
               </div>
@@ -496,22 +498,18 @@ export function GeneratorSidebar({
                 onChange={(v) => updateTrace("svgoPrecision", v)}
               />
 
-              <label className="flex items-center justify-between py-0.5 cursor-pointer">
-                <span className="text-[11px] text-zinc-400">Auto-Isolate Backdrop</span>
-                <input
-                  type="checkbox"
-                  checked={traceSettings.removeBackground}
-                  onChange={(e) => updateTrace("removeBackground", e.target.checked)}
-                  className="accent-zinc-100 w-3.5 h-3.5 cursor-pointer"
-                />
-              </label>
+              <M3SwitchRow
+                label="Auto-Isolate Backdrop"
+                checked={traceSettings.removeBackground}
+                onChange={(v) => updateTrace("removeBackground", v)}
+              />
 
               {hasSourceImage && (
                 <button
                   type="button"
                   disabled={isReTracing || isGenerating}
                   onClick={onReTrace}
-                  className="w-full py-1.5 px-3 rounded-md bg-[#18181B] hover:bg-zinc-800 border border-white/[0.12] text-xs font-medium text-zinc-100 flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[40px] px-3 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-all cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isReTracing ? "animate-spin" : ""}`} />
                   <span>{isReTracing ? "Re-Tracing..." : "Re-Trace Without AI Call"}</span>
@@ -522,21 +520,62 @@ export function GeneratorSidebar({
         </div>
       </div>
 
-      {/* Primary Generate Footer */}
+      {/* Primary M3 Generate CTA Footer */}
       {inputTab === "prompt" && (
-        <div className="p-3 border-t border-white/[0.08] bg-[#111214]">
+        <div className="p-3.5 border-t border-[var(--md-outline-variant)] bg-[var(--md-surface-low)]">
           <button
             type="button"
-            disabled={!prompt.trim() || isGenerating || (selectedProvider && !selectedProvider.available)}
+            disabled={
+              !prompt.trim() ||
+              isGenerating ||
+              (selectedProvider && !selectedProvider.available)
+            }
             onClick={onGenerate}
-            className="w-full py-2.5 px-4 rounded-md bg-zinc-100 text-zinc-950 text-xs font-semibold hover:bg-zinc-200 transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-full min-h-[44px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-4 h-4" />
             <span>{isGenerating ? "Generating SVG..." : "Generate Inkscape SVG"}</span>
           </button>
         </div>
       )}
     </aside>
+  );
+}
+
+function M3SwitchRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="w-full min-h-[38px] flex items-center justify-between gap-3 py-1 cursor-pointer text-left"
+    >
+      <span className="text-xs text-[var(--md-on-surface)]">{label}</span>
+      <span
+        className={`relative w-10 h-6 rounded-full transition-colors p-0.5 shrink-0 ${
+          checked
+            ? "bg-[var(--md-primary)]"
+            : "bg-[var(--md-surface-highest)] border border-[var(--md-outline)]/50"
+        }`}
+      >
+        <span
+          className={`block w-4 h-4 rounded-full transition-transform mt-0.5 ${
+            checked
+              ? "translate-x-4 bg-[var(--md-on-primary)]"
+              : "translate-x-0.5 bg-[var(--md-on-surface-variant)]"
+          }`}
+        />
+      </span>
+    </button>
   );
 }
 
@@ -558,8 +597,8 @@ function SliderControl({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="text-zinc-400">{label}</span>
-        <span className="font-mono tabular-nums text-zinc-200">
+        <span className="text-[var(--md-on-surface-variant)]">{label}</span>
+        <span className="font-mono tabular-nums text-[var(--md-on-surface)] font-medium">
           {value}
           {suffix}
         </span>
@@ -570,7 +609,7 @@ function SliderControl({
         max={max}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full graphite-slider"
+        className="w-full m3-slider"
       />
     </div>
   );
